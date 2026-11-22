@@ -247,7 +247,7 @@ def create_fetch_function(indicator):
 
         def _fetch():
             try:
-                df = ak.macro_china_shibor()
+                df = ak.macro_china_shibor_all()
                 if df is None or df.empty:
                     print(f"  [WARN] Shibor 返回空数据")
                     return None
@@ -641,10 +641,12 @@ def create_fetch_function(indicator):
 
         def _fetch():
             try:
-                df = ak.macro_china_money_supply_em()
+                df = ak.macro_china_money_supply()
                 m1 = pd.to_numeric(df["货币(M1)-同比增长"], errors="coerce")
                 m2 = pd.to_numeric(df["货币和准货币(M2)-同比增长"], errors="coerce")
-                if ind_id == "m1_growth":
+                if ind_id == "m2_growth":
+                    vals = m2
+                elif ind_id == "m1_growth":
                     vals = m1
                 else:
                     vals = (m1 - m2).round(2)
