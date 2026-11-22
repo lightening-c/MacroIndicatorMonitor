@@ -42,14 +42,14 @@ def update_job():
 
 
 class API(tornado.web.RequestHandler):
-    def get(self):
+    def get(self, path=""):
         if self.request.path == "/api/status":
             self.write({"ok": True, **UPDATE})
         else:
             self.set_status(404)
             self.write({"ok": False})
 
-    def post(self):
+    def post(self, path=""):
         if self.request.path != "/api/update":
             self.set_status(404)
             return
