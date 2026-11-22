@@ -7,7 +7,6 @@ Type=simple
 User=macroapp
 Group=macroauth
 WorkingDirectory=/root/macro-indicator-monitor
-EnvironmentFile=/root/assetmanagement/资管系统/.env
 Environment=PORT=4321
 Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStart=/usr/bin/python3 /root/macro-indicator-monitor/server.py

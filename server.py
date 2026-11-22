@@ -1,7 +1,4 @@
-"""Macro indicator dashboard with authentication shared with AssetManagement."""
-import base64
-import hashlib
-import hmac
+"""Public macro indicator dashboard."""
 import json
 import os
 from pathlib import Path
@@ -9,63 +6,18 @@ import subprocess
 import sys
 import threading
 from datetime import datetime
+from urllib.parse import urlsplit
 
 import tornado.ioloop
 import tornado.web
 
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
-USERS_FILE = Path(os.environ.get("USERS_FILE", "/root/assetmanagement/资管系统/data/users.json"))
 UPDATE = {"running": False, "last_update": None, "last_result": None, "current_step": None}
-if not os.environ.get("COOKIE_SECRET") or not USERS_FILE.is_file():
-    raise RuntimeError("COOKIE_SECRET and shared USERS_FILE are required")
 try:
     UPDATE.update(json.loads((DATA / "update_log.json").read_text(encoding="utf-8")))
 except (OSError, ValueError):
     pass
-
-
-def users():
-    return json.loads(USERS_FILE.read_text(encoding="utf-8"))
-
-
-def verify(password, encoded):
-    if encoded.startswith("pbkdf2_sha256$"):
-        _, rounds, salt, expected = encoded.split("$", 3)
-        actual = hashlib.pbkdf2_hmac("sha256", password.encode(), base64.urlsafe_b64decode(salt), int(rounds))
-        return hmac.compare_digest(actual, base64.urlsafe_b64decode(expected))
-    return hmac.compare_digest(hashlib.sha256(password.encode()).hexdigest(), encoded)
-
-
-class Base(tornado.web.RequestHandler):
-    def prepare(self):
-        if self.request.path in ("/login", "/static/login.css", "/assets/favicon.ico"):
-            return
-        if not self.get_secure_cookie("auth_user"):
-            if self.request.path.startswith("/api/"):
-                self.set_status(401)
-                self.write({"ok": False, "message": "请先登录"})
-                raise tornado.web.Finish()
-            self.redirect("/login?next=" + self.request.uri)
-            raise tornado.web.Finish()
-        self.xsrf_token
-
-
-class Login(Base):
-    def get(self):
-        self.render("login.html", error="", next=self.get_argument("next", "/"), xsrf=self.xsrf_token.decode())
-
-    def post(self):
-        name, password = self.get_body_argument("username", ""), self.get_body_argument("password", "")
-        user = users().get(name)
-        if user and verify(password, user.get("password", "")):
-            self.set_secure_cookie("auth_user", name, secure=True, samesite="Lax")
-            self.set_secure_cookie("auth_role", user.get("role", "user"), secure=True, samesite="Lax")
-            dest = self.get_body_argument("next", "/")
-            self.redirect(dest if dest.startswith("/") and not dest.startswith("//") else "/")
-        else:
-            self.set_status(401)
-            self.render("login.html", error="账号或密码错误", next=self.get_argument("next", "/"), xsrf=self.xsrf_token.decode())
 
 
 def update_job():
@@ -89,7 +41,7 @@ def update_job():
         (DATA / "update_log.json").write_text(json.dumps({k: UPDATE[k] for k in ("last_update", "last_result")}, ensure_ascii=False), encoding="utf-8")
 
 
-class API(Base):
+class API(tornado.web.RequestHandler):
     def get(self):
         if self.request.path == "/api/status":
             self.write({"ok": True, **UPDATE})
@@ -101,6 +53,11 @@ class API(Base):
         if self.request.path != "/api/update":
             self.set_status(404)
             return
+        origin = self.request.headers.get("Origin")
+        if origin and urlsplit(origin).netloc.lower() != self.request.host.lower():
+            self.set_status(403)
+            self.write({"ok": False, "message": "跨站请求被拒绝"})
+            return
         if UPDATE["running"]:
             self.set_status(409)
             self.write({"ok": False, "message": "更新正在运行中"})
@@ -110,7 +67,7 @@ class API(Base):
         self.write({"ok": True, "message": "更新已启动"})
 
 
-class Dashboard(Base, tornado.web.StaticFileHandler):
+class Dashboard(tornado.web.StaticFileHandler):
     def get(self, path="dashboard.html", include_body=True):
         if not path:
             path = "dashboard.html"
@@ -122,12 +79,10 @@ class Dashboard(Base, tornado.web.StaticFileHandler):
 
 def make_app():
     return tornado.web.Application([
-        (r"/login", Login), (r"/api/(.*)", API),
+        (r"/api/(.*)", API),
         (r"/", Dashboard, {"path": str(BASE), "default_filename": "dashboard.html"}),
         (r"/(.*)", Dashboard, {"path": str(BASE)}),
-    ], cookie_secret=os.environ["COOKIE_SECRET"], template_path=str(BASE), xsrf_cookies=True,
-       xsrf_cookie_name="_xsrf_v2", xsrf_cookie_kwargs={"secure": True, "httponly": False, "samesite": "Lax"},
-       login_url="/login", debug=False)
+    ], debug=False)
 
 
 if __name__ == "__main__":
