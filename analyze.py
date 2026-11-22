@@ -788,9 +788,14 @@ def compute_merrill_lynch(growth_ts_list, infl_ts_list, g_ids=None, i_ids=None):
                 "asset_allocation": "-", "advice": "增长或通胀指标数据不足。",
                 "trajectory": []}
 
-    # Weighted: IP → 0.4, PMI → 0.3, GDP → 0.3  |  CPI → 0.7, PPI → 0.3
-    x = max(-2.0, min(2.0, sum(G_WEIGHTS[k] * v for k, v in g_parts.items())))
-    y = max(-2.0, min(2.0, sum(I_WEIGHTS[k] * v for k, v in i_parts.items())))
+    # Renormalize weights over available inputs so a missing source is not
+    # silently treated as a neutral zero contribution.
+    g_total = sum(G_WEIGHTS[k] for k in g_parts)
+    i_total = sum(I_WEIGHTS[k] for k in i_parts)
+    g_effective = {k: G_WEIGHTS[k] / g_total for k in g_parts}
+    i_effective = {k: I_WEIGHTS[k] / i_total for k in i_parts}
+    x = max(-2.0, min(2.0, sum(g_effective[k] * v for k, v in g_parts.items())))
+    y = max(-2.0, min(2.0, sum(i_effective[k] * v for k, v in i_parts.items())))
 
     if x >= 0 and y >= 0:
         quad, alloc, adv = ("过热期", "商品 > 股票 > 现金 > 债券",
@@ -828,8 +833,10 @@ def compute_merrill_lynch(growth_ts_list, infl_ts_list, g_ids=None, i_ids=None):
                     n, w = THRESH[iid]
                     ti[iid] = _score(avail[latest_m], n, w)
 
-        tx = sum(G_WEIGHTS[k] * v for k, v in tg.items()) if tg else 0.0
-        ty = sum(I_WEIGHTS[k] * v for k, v in ti.items()) if ti else 0.0
+        tw_g = sum(G_WEIGHTS[k] for k in tg)
+        tw_i = sum(I_WEIGHTS[k] for k in ti)
+        tx = sum(G_WEIGHTS[k] * v for k, v in tg.items()) / tw_g if tw_g else 0.0
+        ty = sum(I_WEIGHTS[k] * v for k, v in ti.items()) / tw_i if tw_i else 0.0
         trajectory.append({"date": months[off],
                            "x": round(max(-2.0, min(2.0, tx)), 4),
                            "y": round(max(-2.0, min(2.0, ty)), 4)})
@@ -839,7 +846,7 @@ def compute_merrill_lynch(growth_ts_list, infl_ts_list, g_ids=None, i_ids=None):
         "g_parts": {k: round(v, 3) for k, v in g_parts.items()},
         "i_parts": {k: round(v, 3) for k, v in i_parts.items()},
         "thresholds": {k: {"neutral": v[0], "width": v[1]} for k, v in THRESH.items()},
-        "g_weights": G_WEIGHTS, "i_weights": I_WEIGHTS}
+        "g_weights": g_effective, "i_weights": i_effective}
 
 
 # ---------------------------------------------------------------------------
@@ -892,9 +899,9 @@ def compute_merrill_lynch_methods(growth_ids, inflation_ids, ind_values, ind_dat
         return max(lo, min(hi, v))
 
     # 各指标月度序列
-    g_ms = {gid: _monthly(gid) for gid in growth_ids}
-    i_ms = {iid: _monthly(iid) for iid in inflation_ids}
-    if any(v is None for v in g_ms.values()) or any(v is None for v in i_ms.values()):
+    g_ms = {gid: ts for gid in growth_ids if (ts := _monthly(gid)) is not None}
+    i_ms = {iid: ts for iid in inflation_ids if (ts := _monthly(iid)) is not None}
+    if not g_ms or not i_ms:
         return {}
 
     def _method(name, note, score_of):
@@ -909,11 +916,11 @@ def compute_merrill_lynch_methods(growth_ids, inflation_ids, ind_values, ind_dat
                 weights.append(_w(ind_id, is_growth))
             if not scores:
                 return None
-            df = pd.concat(scores, axis=1)
-            # 按权重合成
-            wsum = sum(weights)
-            comp = sum(df.iloc[:, k] * weights[k] / wsum for k in range(df.shape[1]))
-            return comp.dropna()
+            df = pd.concat(scores, axis=1).sort_index().ffill()
+            weight_row = pd.Series(weights, index=df.columns, dtype=float)
+            numerator = df.fillna(0).mul(weight_row, axis=1).sum(axis=1)
+            denominator = df.notna().mul(weight_row, axis=1).sum(axis=1).replace(0, np.nan)
+            return (numerator / denominator).dropna()
 
         g_comp = weighted_score(g_ms, True)
         i_comp = weighted_score(i_ms, False)
@@ -929,10 +936,10 @@ def compute_merrill_lynch_methods(growth_ids, inflation_ids, ind_values, ind_dat
         trajectory = [{"date": d.strftime("%Y-%m"), "x": round(_clamp(float(g_comp.loc[d]), -2.0, 2.0), 4),
                        "y": round(_clamp(float(i_comp.loc[d]), -2.0, 2.0), 4)}
                       for d in common[-36:]]
-        g_parts = {gid: round(float(score_of(gid, g_ms[gid]).iloc[-1]), 3)
-                   for gid in growth_ids if score_of(gid, g_ms[gid]) is not None}
-        i_parts = {iid: round(float(score_of(iid, i_ms[iid]).iloc[-1]), 3)
-                   for iid in inflation_ids if score_of(iid, i_ms[iid]) is not None}
+        g_parts = {gid: round(float(score_of(gid, g_ms[gid]).dropna().iloc[-1]), 3)
+                   for gid in g_ms if score_of(gid, g_ms[gid]) is not None and not score_of(gid, g_ms[gid]).dropna().empty}
+        i_parts = {iid: round(float(score_of(iid, i_ms[iid]).dropna().iloc[-1]), 3)
+                   for iid in i_ms if score_of(iid, i_ms[iid]) is not None and not score_of(iid, i_ms[iid]).dropna().empty}
         return {"x": round(x, 4), "y": round(y, 4), "quadrant": quad,
                 "asset_allocation": alloc, "advice": adv, "trajectory": trajectory,
                 "g_parts": g_parts, "i_parts": i_parts,
@@ -970,7 +977,7 @@ def compute_merrill_lynch_methods(growth_ids, inflation_ids, ind_values, ind_dat
     methods["threshold"] = {
         **ml_threshold,
         "method_label": "绝对阈值法",
-        "method_note": "以固定中性锚（PMI 50、CPI 2% 等）为基准，得分 =（最新值 − 中性锚）÷ 刻度，截断在 ±2。",
+        "method_note": "以固定中性锚（PMI 50、CPI 2% 等）为基准，得分 =（最新值 − 中性锚）÷ 刻度，截断在 ±2；缺失指标按可用权重重新归一。",
     }
     # 2. Z-score 标准化法
     m = _method("Z-score 标准化法",
@@ -995,10 +1002,13 @@ def compute_merrill_lynch_methods(growth_ids, inflation_ids, ind_values, ind_dat
         mm["method_key"] = k
         mm["growth_indicators"] = growth_ids
         mm["inflation_indicators"] = inflation_ids
-        mm["growth_latest"] = [round(float(g_ms[gid].iloc[-1]), 2) for gid in growth_ids]
-        mm["inflation_latest"] = [round(float(i_ms[iid].iloc[-1]), 2) for iid in inflation_ids]
-        mm["g_weights"] = G_W
-        mm["i_weights"] = I_W
+        mm["growth_latest"] = [round(float(g_ms[gid].iloc[-1]), 2) if gid in g_ms else None for gid in growth_ids]
+        mm["inflation_latest"] = [round(float(i_ms[iid].iloc[-1]), 2) if iid in i_ms else None for iid in inflation_ids]
+        g_total = sum(G_W.get(gid, 0.33) for gid in g_ms)
+        i_total = sum(I_W.get(iid, 0.33) for iid in i_ms)
+        mm["g_weights"] = {gid: G_W.get(gid, 0.33) / g_total for gid in g_ms}
+        mm["i_weights"] = {iid: I_W.get(iid, 0.33) / i_total for iid in i_ms}
+        mm["missing_indicators"] = [gid for gid in growth_ids if gid not in g_ms] + [iid for iid in inflation_ids if iid not in i_ms]
         mm["thresholds"] = {kk: {"neutral": v[0], "width": v[1]} for kk, v in THRESH.items()}
     return methods
 
@@ -1242,6 +1252,8 @@ def run_analysis():
     # 四种方法的结果，供前端切换对比
     results["merrill_lynch_methods"] = compute_merrill_lynch_methods(
         growth_ids, inflation_ids, ind_values, ind_dates, results["merrill_lynch"])
+    if results["merrill_lynch_methods"].get("threshold"):
+        results["merrill_lynch"] = results["merrill_lynch_methods"]["threshold"]
 
     # === Pring Six-Stage ===
     pring_cfg = config.get("pring", {})
@@ -1272,6 +1284,14 @@ def run_analysis():
             "bond_proxy_value": br.get("latest_value"),
             "stock_proxy_value": sr.get("latest_value"),
             "commodity_proxy_value": cr.get("latest_value"),
+        }
+    else:
+        missing = [cfg_id for cfg_id, record in ((bond_id, br), (stock_id, sr), (com_id, cr)) if not record]
+        results["pring"] = {
+            "stage": "数据不足",
+            "description": "缺少周期代理数据：" + "、".join(missing),
+            "bond_signal": "unknown", "stock_signal": "unknown", "commodity_signal": "unknown",
+            "bond_proxy_id": bond_id, "stock_proxy_id": stock_id, "commodity_proxy_id": com_id,
         }
 
     # === Cycle Phase Detection（仅用新鲜数据）===

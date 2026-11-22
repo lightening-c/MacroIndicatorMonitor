@@ -102,10 +102,10 @@ indicators:
     - id: bond_yield_10y
       name: 10年期国债收益率
       unit: "%"
-      source: 中国债券信息网
+      source: 中国债券信息网（中债收益率曲线）
       frequency: 每日
       description: 长端利率反映增长预期与货币条件, 下行利好债券
-      akshare_func: bond_zh_us_yield_em
+      akshare_func: bond_china_yield
 
     # ── 上游价格先行 ──
     - id: commodity_price_index

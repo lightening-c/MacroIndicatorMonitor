@@ -527,7 +527,67 @@ def create_fetch_function(indicator):
             return None
         return _fetch
 
-    # ── 模式 11：10 年期国债收益率 ────────────────────────────
+    # ── 中债10年期国债收益率曲线：按小于一年的窗口分段拉取 ──
+    if func_name == "bond_china_yield":
+
+        def _fetch():
+            end = datetime.now().date()
+            existing_path = os.path.join(DATA_DIR, f"{ind_id}.csv")
+            existing = None
+            start = end - timedelta(days=5 * 365)
+            if os.path.isfile(existing_path):
+                try:
+                    existing = pd.read_csv(existing_path, encoding="utf-8-sig")
+                    if "日期" in existing.columns and not existing.empty:
+                        last_date = pd.to_datetime(existing["日期"], errors="coerce").max()
+                        if pd.notna(last_date):
+                            start = max(end - timedelta(days=350), last_date.date() - timedelta(days=7))
+                except Exception as e:
+                    print(f"  [WARN] 旧国债收益率历史读取失败，将重新拉取近五年: {e}")
+            cursor = start
+            frames = []
+            while cursor <= end:
+                chunk_end = min(cursor + timedelta(days=350), end)
+                try:
+                    df = ak.bond_china_yield(
+                        start_date=cursor.strftime("%Y%m%d"),
+                        end_date=chunk_end.strftime("%Y%m%d"),
+                    )
+                    if df is not None and not df.empty and {"曲线名称", "日期", "10年"}.issubset(df.columns):
+                        gov = df[df["曲线名称"].astype(str).eq("中债国债收益率曲线")][["日期", "10年"]].copy()
+                        gov.columns = ["日期", "10年国债收益率"]
+                        gov["10年国债收益率"] = pd.to_numeric(gov["10年国债收益率"], errors="coerce")
+                        frames.append(gov.dropna())
+                    else:
+                        print(f"  [WARN] 中债收益率曲线返回异常: {list(df.columns) if df is not None else None}")
+                except Exception as e:
+                    print(f"  [WARN] 中债收益率区间 {cursor} 至 {chunk_end} 获取失败: {e}")
+                cursor = chunk_end + timedelta(days=1)
+
+            if not frames:
+                # Secondary source if the ChinaBond endpoint is temporarily unavailable.
+                try:
+                    df = ak.bond_zh_us_yield_em()
+                    date_col = next((c for c in df.columns if "日期" in str(c)), None) if df is not None else None
+                    value_col = next((c for c in (df.columns if df is not None else []) if "中国国债收益率10年" in str(c)), None)
+                    if date_col and value_col:
+                        fallback = df[[date_col, value_col]].copy()
+                        fallback.columns = ["日期", "10年国债收益率"]
+                        frames.append(fallback.dropna())
+                except Exception as e:
+                    print(f"  [WARN] 备用国债收益率源也不可用: {e}")
+            if not frames:
+                return None
+
+            out = pd.concat(frames, ignore_index=True)
+            if existing is not None:
+                out = pd.concat([existing, out], ignore_index=True)
+            out = out.drop_duplicates(subset=["日期"], keep="last").sort_values("日期")
+            print(f"  [INFO] 获取中债10年国债收益率 {len(out)} 条")
+            return out
+        return _fetch
+
+    # ── 兼容旧配置：10 年期国债收益率 ─────────────────────────
     if func_name == "bond_zh_us_yield_em":
 
         def _fetch():

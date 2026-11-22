@@ -1,7 +1,7 @@
 server {
     listen 80;
     listen [::]:80;
-    server_name indicator.shuliquant.com;
+    server_name indicator.macro.shuliquant.com;
 
     location ^~ /.well-known/acme-challenge/ {
         root /var/www/acme;
