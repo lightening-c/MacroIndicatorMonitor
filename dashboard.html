@@ -500,6 +500,33 @@ html.light .toc-panel a.active:before{background:#0b7fab;box-shadow:0 0 0 3px rg
 .curated-body{padding:0 18px 16px;border-top:1px solid var(--line-faint)}
 .stance-guide{margin:13px 0;padding:10px 12px;border-radius:9px;background:var(--panel-bg);color:var(--text-dim);font-size:11px;line-height:1.7}
 .stance-guide b{color:var(--text)}
+.market-opinions{overflow:hidden;margin:18px 0 24px;border:1px solid var(--card-border);border-radius:15px;background:var(--card-bg);box-shadow:0 10px 28px rgba(3,12,20,.06)}
+.market-opinions-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px 13px}
+.market-opinions-head h3{margin:4px 0 0;color:var(--text);font-size:16px;font-weight:700}
+.market-opinions-head p{margin:4px 0 0;color:var(--text-dim);font-size:10px;line-height:1.6}
+.curated-updated{flex:0 0 auto;color:var(--text-dim);font-size:10px}
+.curated-details{border-top:1px solid var(--line-faint)}
+.curated-details>summary{padding:11px 20px;font-size:11px}
+.curated-body{padding:0 20px 18px;border:0}
+.stance-guide{margin:10px 0 12px;padding:9px 11px}
+.mv-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.curated-body .mv-list .mv-item{min-width:0;margin:0;padding:12px 13px;border:1px solid var(--line-faint);border-radius:11px;background:var(--panel-bg)}
+.curated-body .mv-list .mv-item:last-child{border-bottom:1px solid var(--line-faint)}
+.mv-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.mv-org{color:var(--text);font-size:11px;font-weight:700}
+.mv-date{color:var(--text-dim);font-size:9px}
+.mv-stance{margin-left:auto;padding:3px 8px;border-radius:999px;font-size:9px;white-space:nowrap}
+.mv-topic{margin-bottom:6px;color:var(--text);font-size:12px;font-weight:650;line-height:1.55}
+.mv-view{padding:9px 10px;border-radius:8px;background:rgba(0,212,255,.045);color:var(--text);font-size:10px;line-height:1.7}
+.mv-link{display:inline-block;margin-left:4px;color:var(--cyan);font-size:9px;text-decoration:none;white-space:nowrap}
+.mv-link:hover{text-decoration:underline}
+.curated-body .mv-note{margin-top:8px;padding-left:9px;border-left:2px solid var(--gold);color:var(--text-dim);font-size:10px;line-height:1.65}
+.curated-body .mv-note .k{margin-right:4px;color:var(--gold);font-weight:650}
+.curated-body .mv-meta{margin-top:7px;font-size:9px;line-height:1.6}
+.mv-expand-row{grid-column:1/-1;display:flex;justify-content:center}
+html.light .market-opinions{background:#fff;border-color:#dce6ef;box-shadow:0 10px 28px rgba(15,23,42,.05)}
+html.light .curated-body .mv-list .mv-item{background:#f8fafc;border-color:#e3ebf2}
+html.light .mv-view{background:#eef7fb}
 .market-hub{overflow:hidden;margin:16px 0 4px;border:1px solid var(--card-border);border-radius:16px;background:var(--card-bg);box-shadow:0 12px 34px rgba(3,12,20,.08)}
 .market-hub-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:20px 22px 15px}
 .market-hub-kicker{color:var(--cyan);font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
@@ -558,7 +585,7 @@ html.light .commentary>.cm-card.period-summary li{background:#f7fafc;border-colo
 .feed-expand{align-self:center;margin:5px auto 2px;padding:7px 13px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text-dim);font:inherit;font-size:10px;cursor:pointer}
 .feed-expand:hover{border-color:var(--cyan);color:var(--cyan)}
 @media(max-width:1050px){.commentary>.cm-card{grid-column:span 6}.commentary>.cm-card.period-summary,.commentary>.cm-card.warn{grid-column:1/-1}}
-@media(max-width:700px){.commentary{grid-template-columns:minmax(0,1fr);gap:10px}.commentary>.cm-card,.commentary>.cm-card.period-summary,.commentary>.cm-card.warn,.commentary>.cm-card.full{grid-column:1}.commentary>.cm-card.period-summary ul{grid-template-columns:1fr}.news-list{grid-template-columns:1fr}.market-hub-head{display:block}.market-cache-note{max-width:none;margin-top:9px;text-align:left}}
+@media(max-width:700px){.commentary{grid-template-columns:minmax(0,1fr);gap:10px}.commentary>.cm-card,.commentary>.cm-card.period-summary,.commentary>.cm-card.warn,.commentary>.cm-card.full{grid-column:1}.commentary>.cm-card.period-summary ul{grid-template-columns:1fr}.news-list,.mv-list{grid-template-columns:1fr}.mv-expand-row{grid-column:1}.market-opinions-head{align-items:flex-start;padding:15px 14px 11px}.curated-details>summary{padding:11px 14px}.curated-body{padding:0 12px 14px}.curated-updated{font-size:9px}.market-hub-head{display:block}.market-cache-note{max-width:none;margin-top:9px;text-align:left}}
 html.light .curated-details,html.light .market-hub{background:rgba(255,255,255,.94);border-color:#dce6ef;box-shadow:0 10px 28px rgba(15,23,42,.06)}
 html.light .stance-guide,html.light .research-row,html.light .saved-note-preview{background:#f7fafc}
 html.light .market-tab.active{background:#eaf5fb;color:#0b7fab}
@@ -599,7 +626,7 @@ html.light .report-note-editor textarea{background:#fff;border-color:#dce6ef;col
 <div class="cycle-cards"><div class="cycle-card" id="merrillCard"></div><div class="cycle-card" id="pringCard"></div><div class="cycle-card" id="diagCard"></div></div>
 <div class="section-title" id="commentarySection">数据解读</div>
 <div class="commentary" id="commentary"></div>
-<div class="section-title" id="marketSection">市场机构观点与资讯</div>
+<div class="section-title" id="marketSection">市场资讯与研报</div>
 <div id="marketViewsContainer"></div>
 <div class="section-title" id="indReadSection">指标解读</div>
 <div class="ind-read">
@@ -712,8 +739,15 @@ if(!risks.length)risks.push('暂无显著风险信号');
 cards.push('<div class="cm-card warn"><h3>风险与背离</h3><ul>'+risks.map(function(r){return '<li>'+r+'</li>'}).join('')+'</ul></div>');
 cards.push('<div class="cm-note">以上文字由当前数据自动生成，仅供研究参考，不构成投资建议。</div>');
 el.innerHTML=cards.join('')}
-function buildMarketViews(){var mv=window.__MARKET_VIEWS__;window.__MV_SHOW_ALL__=window.__MV_SHOW_ALL__||false;if(!mv||!mv.items||!mv.items.length)return '';var h='<div class="market-opinions"><details class="curated-details"><summary><span>市场机构观点</span><span class="curated-summary-meta">人工对照 · '+mv.items.length+' 条 · 更新 '+escHtml(mv.updated||'')+'</span></summary><div class="curated-body"><div class="stance-guide"><b>评估口径：</b>一致＝报告对当前已发布数据/周期方向的描述与面板相符；部分一致＝部分方向相符，但指标范围或时间判断不同；分歧＝对当前数据或周期阶段的判断相反。这是与当前面板的对照，不是对机构预测准确率的评分。</div><ul>';mv.items.forEach(function(it,index){var cls=String(it.stance||'').indexOf('分歧')>=0?'diff':(String(it.stance||'').indexOf('部分')>=0?'part':'ok');var meta=(window.__MV_META__||{})[it.org+'|'+it.date+'|'+it.topic]||null;h+='<li class="mv-item"'+(index>=5?' hidden':'')+'><div class="mv-head"><span class="mv-org">'+escHtml(it.org)+'</span><span class="mv-date">'+escHtml(it.date)+'</span><span class="mv-topic">'+escHtml(it.topic)+'</span><span class="mv-stance '+cls+'">'+escHtml(it.stance)+'</span></div><div class="mv-view">「'+escHtml(it.view)+'」<a class="mv-link" href="'+escHtml(it.link)+'" target="_blank" rel="noopener">原文 ↗</a></div><div class="mv-note"><span class="k">对照</span>：'+escHtml(it.note)+'</div>'+(meta?'<div class="mv-meta"><span class="k">归因</span>：'+escHtml(meta.cause)+'　<span class="k">处理</span>：'+escHtml(meta.action)+'</div>':'')+'</li>'});if(mv.items.length>5)h+='<li class="mv-expand-row"><button type="button" class="feed-expand" onclick="toggleMarketOpinions()">'+(window.__MV_SHOW_ALL__?'收起观点':'展开其余 '+(mv.items.length-5)+' 条')+'</button></li>';h+='</ul></div></details></div>';
-h+='<section class="market-hub" id="marketFeeds"><div class="market-hub-head"><div><div class="market-hub-kicker">MARKET BRIEFING</div><h3>宏观研报与实时资讯</h3><div class="market-hub-desc">研报自动采集标题与原文；人工观点单独整理。资讯只做来源聚合和关键词筛选，不自动生成研判。</div></div><div class="market-cache-note">资讯缓存 5 分钟 · 研报缓存 4 小时<br>服务进程内存缓存，重启后重新抓取</div></div><div class="market-tabs" role="tablist"><button class="market-tab active" data-market-tab="research" role="tab" aria-selected="true">最新宏观研报 <span class="market-tab-count" id="marketResearchCount">--</span></button><button class="market-tab" data-market-tab="news" role="tab" aria-selected="false">实时宏观资讯 <span class="market-tab-count" id="marketNewsCount">--</span></button><button class="market-tab" data-market-tab="saved" role="tab" aria-selected="false">已保存 <span class="market-tab-count" id="marketSavedCount">0</span></button></div><div class="market-pane active" data-market-pane="research" role="tabpanel"><div class="market-pane-top"><div class="market-pane-caption" id="researchFeedMeta">后台每 4 小时刷新；与上方人工观点重复的报告会自动略过。</div><div class="market-pane-actions"><button class="market-tool-btn" data-research-action="export-library">导出已保存资料</button></div></div><div id="researchFeedItems" class="research-list"><div class="market-empty">正在读取研报列表…</div></div></div><div class="market-pane" data-market-pane="news" role="tabpanel"><div class="market-pane-top"><div class="market-pane-caption" id="newsFeedMeta">后台每 5 分钟刷新；显示来源、发布时间和原文摘要。</div></div><div id="newsFeedItems" class="news-list"><div class="market-empty">正在读取公开快讯…</div></div></div><div class="market-pane" data-market-pane="saved" role="tabpanel"><div class="market-pane-top"><div class="market-pane-caption" id="savedFeedMeta">收藏与笔记保存在当前浏览器，可逐篇导出为 Markdown 资料卡。</div><div class="market-pane-actions"><button class="market-tool-btn" data-research-action="export-library">导出已保存资料</button></div></div><div id="savedResearchItems" class="research-list"><div class="market-empty">还没有收藏或笔记。</div></div></div></section>';return h}
+function buildMarketViews(){
+var mv=window.__MARKET_VIEWS__||{};window.__MV_SHOW_ALL__=window.__MV_SHOW_ALL__||false;
+var h='<section class="market-hub" id="marketFeeds"><div class="market-hub-head"><div><div class="market-hub-kicker">MARKET BRIEFING</div><h3>宏观研报与实时资讯</h3><div class="market-hub-desc">研报目录自动采集标题与原文；实时资讯按来源聚合。市场机构观点在下方单独展示。</div></div><div class="market-cache-note">资讯缓存 5 分钟 · 研报缓存 4 小时<br>服务进程内存缓存，重启后重新抓取</div></div><div class="market-tabs" role="tablist"><button class="market-tab active" data-market-tab="research" role="tab" aria-selected="true">最新宏观研报 <span class="market-tab-count" id="marketResearchCount">--</span></button><button class="market-tab" data-market-tab="news" role="tab" aria-selected="false">实时宏观资讯 <span class="market-tab-count" id="marketNewsCount">--</span></button><button class="market-tab" data-market-tab="saved" role="tab" aria-selected="false">已保存 <span class="market-tab-count" id="marketSavedCount">0</span></button></div><div class="market-pane active" data-market-pane="research" role="tabpanel"><div class="market-pane-top"><div class="market-pane-caption" id="researchFeedMeta">自动列表与市场机构观点去重；后台每 4 小时刷新。</div><div class="market-pane-actions"><button class="market-tool-btn" data-research-action="export-library">导出已保存资料</button></div></div><div id="researchFeedItems" class="research-list"><div class="market-empty">正在读取研报列表…</div></div></div><div class="market-pane" data-market-pane="news" role="tabpanel"><div class="market-pane-top"><div class="market-pane-caption" id="newsFeedMeta">后台每 5 分钟刷新；资讯只做来源聚合与关键词筛选，不自动生成研判。</div></div><div id="newsFeedItems" class="news-list"><div class="market-empty">正在读取公开快讯…</div></div></div><div class="market-pane" data-market-pane="saved" role="tabpanel"><div class="market-pane-top"><div class="market-pane-caption" id="savedFeedMeta">收藏与笔记保存在当前浏览器，可逐篇导出为 Markdown 资料卡。</div><div class="market-pane-actions"><button class="market-tool-btn" data-research-action="export-library">导出已保存资料</button></div></div><div id="savedResearchItems" class="research-list"><div class="market-empty">还没有收藏或笔记。</div></div></div></section>';
+if(!mv.items||!mv.items.length)return h;
+h+='<section class="market-opinions"><div class="market-opinions-head"><div><div class="market-hub-kicker">CURATED VIEWS</div><h3>市场机构观点</h3><p>人工阅读公开研报后整理，并对照当前面板数据；不代表预测准确率评价。</p></div><span class="curated-updated">更新 '+escHtml(mv.updated||'')+'</span></div><details class="curated-details"><summary><span>查看机构观点</span><span class="curated-summary-meta">'+mv.items.length+' 条 · 人工整理</span></summary><div class="curated-body"><div class="stance-guide"><b>对照口径：</b>一致、部分一致或分歧，描述的是报告判断与面板当前数据/周期方向的符合程度，不是机构预测准确率。</div><ul class="mv-list">';
+mv.items.forEach(function(it,index){var cls=String(it.stance||'').indexOf('分歧')>=0?'diff':(String(it.stance||'').indexOf('部分')>=0?'part':'ok');var meta=(window.__MV_META__||{})[it.org+'|'+it.date+'|'+it.topic]||null;h+='<li class="mv-item"'+(index>=5?' hidden':'')+'><div class="mv-head"><span class="mv-org">'+escHtml(it.org)+'</span><time class="mv-date">'+escHtml(it.date)+'</time><span class="mv-stance '+cls+'">'+escHtml(it.stance)+'</span></div><div class="mv-topic">'+escHtml(it.topic)+'</div><div class="mv-view">'+escHtml(it.view)+' <a class="mv-link" href="'+escHtml(it.link)+'" target="_blank" rel="noopener">查看原文 ↗</a></div><div class="mv-note"><span class="k">数据对照</span>'+escHtml(it.note)+'</div>'+(meta?'<div class="mv-meta"><span class="k">归因与处理</span> '+escHtml(meta.cause)+' · '+escHtml(meta.action)+'</div>':'')+'</li>'});
+if(mv.items.length>5)h+='<li class="mv-expand-row"><button type="button" class="feed-expand" onclick="toggleMarketOpinions()">展开其余 '+(mv.items.length-5)+' 条</button></li>';
+h+='</ul></div></details></section>';return h}
+
 function toggleMarketOpinions(){window.__MV_SHOW_ALL__=!window.__MV_SHOW_ALL__;var root=document.getElementById('marketViewsContainer');if(!root)return;root.querySelectorAll('.curated-body .mv-item').forEach(function(row,index){if(index>=5)row.hidden=!window.__MV_SHOW_ALL__});var button=root.querySelector('.mv-expand-row button');if(button)button.textContent=window.__MV_SHOW_ALL__?'收起观点':'展开其余 '+(root.querySelectorAll('.curated-body .mv-item').length-5)+' 条'}
 
 var RESEARCH_LIBRARY_KEY='macroResearchLibrary.v1';
