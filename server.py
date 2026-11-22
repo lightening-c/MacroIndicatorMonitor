@@ -79,10 +79,24 @@ class Dashboard(tornado.web.StaticFileHandler):
     def get(self, path="dashboard.html", include_body=True):
         if not path:
             path = "dashboard.html"
+        if path == "dashboard.html":
+            try:
+                data_stat = (DATA / "analysis_data.js").stat()
+                version = f"{data_stat.st_mtime_ns}-{data_stat.st_size}"
+            except OSError:
+                version = "0"
+            html = (BASE / "dashboard.html").read_text(encoding="utf-8")
+            self.set_header("Content-Type", "text/html; charset=UTF-8")
+            self.set_header("Cache-Control", "no-cache")
+            self.finish(html.replace("__ANALYSIS_DATA_VERSION__", version))
+            return
         return super().get(path, include_body=include_body)
 
     def set_extra_headers(self, path):
-        self.set_header("Cache-Control", "no-cache")
+        if path == "data/analysis_data.js":
+            self.set_header("Cache-Control", "public, max-age=31536000, immutable")
+        else:
+            self.set_header("Cache-Control", "no-cache")
 
 
 def make_app():
@@ -95,11 +109,12 @@ def make_app():
 
 def _refresh_feed_loop(refresh, interval):
     while True:
+        due = time.monotonic() + interval
         try:
             refresh(force=True)
         except Exception as exc:
             print(f"[WARN] feed refresh failed: {type(exc).__name__}: {exc}", flush=True)
-        time.sleep(interval)
+        time.sleep(max(0, due - time.monotonic()))
 
 
 if __name__ == "__main__":

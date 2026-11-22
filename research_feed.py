@@ -5,10 +5,16 @@ import threading
 import time
 from urllib.request import Request, urlopen
 
+from feed_cache import load_feed_cache, save_feed_cache
+
 _URL = "https://stock.finance.sina.com.cn/stock/go.php/vReport_List/kind/macro/index.phtml"
 _TTL = 4 * 60 * 60
 _LOCK = threading.Lock()
-_CACHE = {"ts": 0.0, "updated_at": None, "items": [], "error": None}
+_FETCH_LOCK = threading.Lock()
+_REFRESHING = False
+_CACHE_FILE = "research_feed_cache.json"
+_DEFAULT_CACHE = {"ts": 0.0, "updated_at": None, "items": [], "error": None}
+_CACHE = load_feed_cache(_CACHE_FILE, _DEFAULT_CACHE)
 
 
 class _ReportParser(HTMLParser):
@@ -75,20 +81,40 @@ def _fetch():
     return items[:20]
 
 
-def get_macro_reports_snapshot(force=False):
-    now = time.time()
+def _research_snapshot(cached=True):
     with _LOCK:
-        if not force and _CACHE["items"] and now - _CACHE["ts"] < _TTL:
-            return {**_CACHE, "cached": True}
+        snapshot = dict(_CACHE)
+    age = max(0.0, time.time() - snapshot["ts"]) if snapshot["ts"] else None
+    snapshot.update(cached=cached, stale=bool(age is not None and age >= _TTL),
+                    refreshing=_REFRESHING, age_seconds=int(age) if age is not None else None)
+    return snapshot
+
+
+def get_macro_reports_snapshot(force=False):
+    global _REFRESHING
+    if not force:
+        # Return the persisted snapshot immediately; refresh runs independently.
+        return _research_snapshot(cached=True)
+
+    with _FETCH_LOCK:
+        _REFRESHING = True
         try:
-            items = _fetch()
-            if not items:
-                raise ValueError("研报列表没有解析出宏观报告")
-            _CACHE.update(ts=time.time(), updated_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                          items=items, error=None)
-        except Exception as exc:
-            if not _CACHE["items"]:
-                _CACHE["error"] = f"研报源暂不可用：{type(exc).__name__}"
-            else:
-                _CACHE["error"] = "本轮抓取失败，继续显示上次成功结果"
-        return {**_CACHE, "cached": False}
+            try:
+                items = _fetch()
+                if not items:
+                    raise ValueError("研报列表没有解析出宏观报告")
+                with _LOCK:
+                    _CACHE.update(ts=time.time(), updated_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                                  items=items, error=None)
+            except Exception as exc:
+                with _LOCK:
+                    if not _CACHE["items"]:
+                        _CACHE["error"] = f"研报源暂不可用：{type(exc).__name__}"
+                    else:
+                        _CACHE["error"] = "本轮抓取失败，继续显示上次成功结果"
+            with _LOCK:
+                saved = dict(_CACHE)
+            save_feed_cache(_CACHE_FILE, saved)
+            return _research_snapshot(cached=False)
+        finally:
+            _REFRESHING = False

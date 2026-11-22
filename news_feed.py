@@ -8,9 +8,15 @@ import time
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from feed_cache import load_feed_cache, save_feed_cache
+
 _TTL = 300
 _LOCK = threading.Lock()
-_CACHE = {"ts": 0.0, "updated_at": None, "items": [], "sources": [], "error": None}
+_FETCH_LOCK = threading.Lock()
+_REFRESHING = False
+_CACHE_FILE = "news_feed_cache.json"
+_DEFAULT_CACHE = {"ts": 0.0, "updated_at": None, "items": [], "sources": [], "error": None}
+_CACHE = load_feed_cache(_CACHE_FILE, _DEFAULT_CACHE)
 _KEYWORDS = (
     "宏观", "GDP", "PMI", "社融", "信贷", "CPI", "PPI", "通胀", "通缩",
     "降准", "降息", "央行", "货币政策", "财政", "专项债", "国债", "收益率",
@@ -88,47 +94,65 @@ def fetch_cls():
     return rows
 
 
-def get_macro_news_snapshot(force=False):
-    now = time.time()
+def _news_snapshot(cached=True):
     with _LOCK:
-        if not force and _CACHE["items"] and now - _CACHE["ts"] < _TTL:
-            return {**_CACHE, "cached": True}
+        snapshot = dict(_CACHE)
+    age = max(0.0, time.time() - snapshot["ts"]) if snapshot["ts"] else None
+    snapshot.update(cached=cached, stale=bool(age is not None and age >= _TTL),
+                    refreshing=_REFRESHING, age_seconds=int(age) if age is not None else None)
+    return snapshot
 
-        sources = [("东方财富", fetch_eastmoney), ("财联社", fetch_cls)]
-        items, source_status = [], []
-        with ThreadPoolExecutor(max_workers=len(sources)) as pool:
-            jobs = [(name, pool.submit(fetch)) for name, fetch in sources]
-            for name, job in jobs:
-                try:
-                    records = job.result(timeout=22)
-                    items.extend(records)
-                    source_status.append({"name": name, "ok": True, "count": len(records)})
-                except Exception as exc:
-                    source_status.append({"name": name, "ok": False,
-                                          "error": f"{type(exc).__name__}: {str(exc)[:120]}"})
 
-        seen, unique = set(), []
-        for item in items:
-            key = item["title"].strip().lower()
-            if key in seen:
-                continue
-            seen.add(key)
-            unique.append(item)
-        unique.sort(key=lambda item: item.get("time", ""), reverse=True)
+def get_macro_news_snapshot(force=False):
+    global _REFRESHING
+    if not force:
+        # Serve disk/memory immediately, even while the scheduled refresh is
+        # waiting on a slow upstream. The browser never waits on feed vendors.
+        return _news_snapshot(cached=True)
 
-        if unique:
-            partial_error = None
-            if any(not source["ok"] for source in source_status):
-                unavailable = "、".join(source["name"] for source in source_status if not source["ok"])
-                partial_error = f"部分资讯源暂不可用：{unavailable}"
-            _CACHE.update(ts=time.time(), updated_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                          items=unique[:30], sources=source_status, error=partial_error)
-        elif not _CACHE["items"]:
-            _CACHE.update(sources=source_status, error="资讯源暂时没有返回相关内容")
-        else:
-            _CACHE["sources"] = source_status
-            _CACHE["error"] = "本轮抓取失败，继续显示上次成功结果"
-        return {**_CACHE, "cached": False}
+    with _FETCH_LOCK:
+        _REFRESHING = True
+        try:
+            sources = [("东方财富", fetch_eastmoney), ("财联社", fetch_cls)]
+            items, source_status = [], []
+            with ThreadPoolExecutor(max_workers=len(sources)) as pool:
+                jobs = [(name, pool.submit(fetch)) for name, fetch in sources]
+                for name, job in jobs:
+                    try:
+                        records = job.result(timeout=22)
+                        items.extend(records)
+                        source_status.append({"name": name, "ok": True, "count": len(records)})
+                    except Exception as exc:
+                        source_status.append({"name": name, "ok": False,
+                                              "error": f"{type(exc).__name__}: {str(exc)[:120]}"})
+
+            seen, unique = set(), []
+            for item in items:
+                key = item["title"].strip().lower()
+                if key in seen:
+                    continue
+                seen.add(key)
+                unique.append(item)
+            unique.sort(key=lambda item: item.get("time", ""), reverse=True)
+
+            with _LOCK:
+                if unique:
+                    partial_error = None
+                    if any(not source["ok"] for source in source_status):
+                        unavailable = "、".join(source["name"] for source in source_status if not source["ok"])
+                        partial_error = f"部分资讯源暂不可用：{unavailable}"
+                    _CACHE.update(ts=time.time(), updated_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                                  items=unique[:30], sources=source_status, error=partial_error)
+                elif not _CACHE["items"]:
+                    _CACHE.update(sources=source_status, error="资讯源暂时没有返回相关内容")
+                else:
+                    _CACHE["sources"] = source_status
+                    _CACHE["error"] = "本轮抓取失败，继续显示上次成功结果"
+                saved = dict(_CACHE)
+            save_feed_cache(_CACHE_FILE, saved)
+            return _news_snapshot(cached=False)
+        finally:
+            _REFRESHING = False
 
 
 def get_macro_news(limit=30, force=False):
