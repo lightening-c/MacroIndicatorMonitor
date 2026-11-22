@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script>try{var __th=localStorage.getItem('dashboardTheme')||'light';if(__th!=='dark')document.documentElement.classList.add('light');if(localStorage.getItem('colorSwap')==='1')document.documentElement.classList.add('swap-colors')}catch(e){}</script>
-<title>术理资管 · 宏观指标监测</title>
+<title>术理资管系统 - 宏观指标检测</title>
 <link rel="icon" type="image/x-icon" href="/assets/favicon.ico?v=2">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <script src="assets/echarts.min.js"></script>
@@ -22,19 +22,20 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 .scanlines{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:1;background:repeating-linear-gradient(0deg,rgba(0,0,0,0.08) 0px,rgba(0,0,0,0.08) 1px,transparent 1px,transparent 3px)}
 .app-container{position:relative;z-index:2;max-width:1600px;margin:0 auto;padding:0 24px}
 .header{position:sticky;top:0;z-index:1000;width:100%;background:rgba(10,24,38,.97);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid rgba(255,255,255,.08);box-shadow:0 8px 30px rgba(3,12,20,.18)}
-.header-inner{min-height:64px;max-width:1600px;margin:0 auto;padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.header-inner{height:63px;width:100%;margin:0;padding:0 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .header-left h1{font-family:'Orbitron',sans-serif;font-size:1.5rem;font-weight:700;background:linear-gradient(135deg,var(--cyan),var(--magenta));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:0.04em}
-.header-brand{display:flex;align-items:center;gap:10px;color:#f8fafc;text-decoration:none;white-space:nowrap}
-.header-brand-mark{width:38px;height:38px;object-fit:contain}
-.header-brand-copy strong{display:block;font-size:.96rem;letter-spacing:.08em;font-weight:650}
-.header-brand-copy small{display:block;margin-top:1px;font-size:.58rem;letter-spacing:.16em;color:var(--text-dim)}
+.header-brand{display:flex;align-items:center;gap:10px;margin-right:22px;color:#f8fafc;text-decoration:none;white-space:nowrap}
+.header-brand-mark{width:34px;height:34px;display:block;object-fit:contain}
+.header-brand-copy{display:flex;flex-direction:column;line-height:1.05}
+.header-brand-copy strong{display:block;font-size:15px;letter-spacing:.08em;font-weight:650}
+.header-brand-copy small{display:block;margin-top:5px;font-size:7px;letter-spacing:.22em;color:#7890a3}
 html.light .header-brand{color:#f8fafc}
 html.light .header-brand-copy small{color:#7890a3}
 .header-left .subtitle{font-size:0.84rem;color:var(--text-dim);margin-top:2px}
-.header-right{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.header-right{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:nowrap;margin-left:auto}
 #liveClock{font-family:'Orbitron',sans-serif;font-size:.78rem;color:#9fb3c3;letter-spacing:.04em;margin-right:6px}
-.header .sync-btn,.header .report-link{border:1px solid rgba(255,255,255,.14);border-radius:6px;background:rgba(255,255,255,.04);color:#cbd5e1;padding:7px 10px;font-size:12px;text-decoration:none;white-space:nowrap;box-shadow:none}
-.header .sync-btn:hover,.header .report-link:hover{color:#fff;background:rgba(103,232,249,.1);border-color:rgba(103,232,249,.32);box-shadow:none}
+.header .sync-btn,.header .report-link{border:1px solid rgba(255,255,255,.14);border-radius:6px;background:rgba(255,255,255,.04);color:#cbd5e1;padding:4px 10px;font-size:11px;text-decoration:none;white-space:nowrap;box-shadow:none}
+.header .sync-btn:hover,.header .report-link:hover{color:#fff;background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.22);box-shadow:none}
 .cycle-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;font-size:0.78rem;font-weight:600;border:1px solid var(--magenta);color:var(--magenta);background:rgba(255,0,110,0.08)}
 .report-link{color:var(--cyan);text-decoration:none;font-size:0.78rem;padding:6px 14px;border:1px solid var(--cyan);border-radius:20px;transition:all 0.2s}
 .report-link:hover{background:rgba(0,212,255,0.1);box-shadow:0 0 12px rgba(0,212,255,0.2)}
@@ -221,8 +222,9 @@ html.light .cal-tip .t-src,html.light .cal-reason{color:#64748b}
 .acc-row{display:flex;justify-content:space-between;align-items:baseline;font-size:0.84rem;padding:4px 0;border-bottom:1px solid var(--line-faint);gap:8px}
 .acc-row .v{color:var(--text);white-space:nowrap}
 .acc-row .d{color:var(--text-dim);font-size:0.7rem;margin-left:auto;white-space:nowrap}
-@media(max-width:768px){html{font-size:16px}.app-container{padding:0 12px}.header-inner{min-height:58px;padding:6px 12px;gap:6px}.header-brand{gap:7px}.header-brand-mark{width:32px;height:32px}.header-brand-copy strong{font-size:13px}.header-brand-copy small{display:none}.header-right{gap:5px}.header .sync-btn,.header .report-link{padding:6px 8px;font-size:11px}.header #liveClock{display:none}.toolbar{gap:6px}.search-input{flex:1 1 100%}.toolbar-legend{margin-left:0;width:100%}.tab-chart{height:360px}.page-toc{top:auto;right:12px;bottom:14px}.toc-toggle{padding:11px 14px;border-radius:999px;box-shadow:0 8px 24px rgba(3,12,20,.35)}.toc-panel{top:auto;bottom:calc(100% + 8px);width:min(250px,calc(100vw - 24px));max-height:min(65vh,480px);overflow:auto}}
-@media(max-width:420px){.header-inner{padding-left:9px;padding-right:9px}.header-brand-mark{width:29px;height:29px}.header-brand-copy strong{font-size:12px}.header-right{gap:4px}.header .sync-btn,.header .report-link{padding:6px;font-size:10px}}
+@media(max-width:768px){html{font-size:16px}.app-container{padding:0 12px}.header-inner{height:57px;padding:0 12px;gap:6px}.header-brand{margin-right:4px}.header-brand-copy small{display:none}.header-right{gap:4px}.header .sync-btn,.header .report-link{padding:4px 8px;font-size:10px}.header #liveClock{display:none}.toolbar{gap:6px}.search-input{flex:1 1 100%}.toolbar-legend{margin-left:0;width:100%}.tab-chart{height:360px}.toc-panel{width:min(240px,calc(100vw - 24px));max-height:55vh;overflow:auto}}
+@media(max-width:600px){.header-inner{height:57px;padding:0 12px;gap:3px}.header-brand-copy{display:none}.header-brand{margin-right:2px}.header-brand-mark{width:31px;height:31px}.header-right{gap:3px}.header .sync-btn,.header .report-link{padding:4px 7px;font-size:10px}}
+@media(max-width:360px){.header-inner{padding:0 8px}.header #docBtn,.header .report-link{display:none}}
 .tabs-section{background:var(--card-bg);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--card-border);border-radius:12px;margin-bottom:24px;overflow:hidden}
 .tab-nav{display:flex;border-bottom:1px solid var(--card-border);overflow-x:auto}
 .tab-btn{padding:12px 22px;font-size:0.82rem;font-weight:600;color:var(--text-dim);cursor:pointer;border:none;background:none;white-space:nowrap;transition:color 0.2s;font-family:inherit}
@@ -418,28 +420,32 @@ html.light .doc-panel{background:#ffffff;color:#1f2937;box-shadow:0 28px 70px rg
 .doc-table td:last-child{color:var(--text-dim);line-height:1.6}
 .doc-table tr:hover td{background:var(--line-faint)}
 .doc-ok{color:var(--green)}
-.page-toc{position:fixed;z-index:1200;right:18px;top:82px;font-size:13px;color:#dbe5ed}
-.toc-toggle{display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid rgba(255,255,255,.15);border-radius:8px;background:rgba(10,24,38,.96);color:#e2e8f0;box-shadow:0 8px 24px rgba(3,12,20,.22);cursor:pointer;font:600 12px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backdrop-filter:blur(14px)}
-.toc-toggle:hover,.toc-toggle[aria-expanded="true"]{border-color:rgba(34,211,238,.45);color:#fff}
-.toc-panel{display:none;position:absolute;right:0;top:calc(100% + 8px);width:220px;padding:8px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(10,24,38,.98);box-shadow:0 16px 40px rgba(3,12,20,.32)}
+.page-toc{position:relative;z-index:1200;flex:0 0 auto;font-size:13px;color:#dbe5ed}
+.toc-toggle{display:flex;align-items:center;gap:6px;padding:8px 10px;border:0;border-radius:6px;background:transparent;color:#8892b0;cursor:pointer;font:500 13px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;white-space:nowrap}
+.toc-toggle:hover,.toc-toggle[aria-expanded="true"]{background:rgba(103,232,249,.09);color:#ecfeff}
+.toc-panel{display:none;position:absolute;right:0;top:calc(100% + 10px);width:220px;padding:8px;border:1px solid rgba(255,255,255,.12);border-radius:8px;background:#0d1b2b;color:#cbd5e1;box-shadow:0 16px 40px rgba(3,12,20,.32)}
 .page-toc.open .toc-panel{display:block}
 .toc-panel a{display:block;padding:9px 10px;border-radius:6px;color:#cbd5e1;text-decoration:none;font-size:12px;line-height:1.35}
 .toc-panel a:hover,.toc-panel a.active{background:rgba(103,232,249,.1);color:#ecfeff}
 .toc-panel a.active{box-shadow:inset 2px 0 #22d3ee}
 .toc-title{padding:7px 10px 5px;color:#7890a3;font-size:10px;letter-spacing:.12em}
+html.light .toc-panel{background:#fff;border-color:#dce6ef;color:#334155;box-shadow:0 16px 40px rgba(15,23,42,.16)}
+html.light .toc-title{color:#64748b}
+html.light .toc-panel a{color:#475569}
+html.light .toc-panel a:hover,html.light .toc-panel a.active{background:#e8f3fb;color:#155e86}
+html.light .toc-panel a.active{box-shadow:inset 2px 0 #0b7fab}
+html.light .toc-toggle{color:#cbd5e1}
 [id="releaseCalendar"],[id="indicatorSection"],[id="analysisSection"],[id="cycleSection"],[id="commentarySection"],[id="indReadSection"]{scroll-margin-top:82px}
-@media(max-width:768px){.page-toc{top:auto;right:12px;bottom:14px}.toc-toggle{padding:11px 14px;border-radius:999px;box-shadow:0 8px 24px rgba(3,12,20,.35)}.toc-panel{top:auto;bottom:calc(100% + 8px);width:min(250px,calc(100vw - 24px));max-height:min(65vh,480px);overflow:auto}}
-@media(max-width:360px){.header #docBtn{display:none}}
 </style>
 </head>
 <body>
 <canvas id="particleCanvas"></canvas>
 <div class="scanlines"></div>
-<header class="header"><div class="header-inner"><a class="header-brand" href="/" aria-label="术理资管宏观指标监测"><img class="header-brand-mark" src="/assets/favicon.ico?v=2" alt=""><span class="header-brand-copy"><strong>术理资管</strong><small>ASSET INTELLIGENCE</small></span></a><div class="header-right"><div id="liveClock"></div><div class="cycle-badge" id="cycleBadge">--</div><div class="health-badge" id="healthBadge" title=""></div><button id="themeBtn" class="sync-btn" onclick="toggleTheme()">深色模式</button><button id="syncBtn" class="sync-btn" onclick="triggerUpdate()">同步更新</button><button id="docBtn" class="sync-btn" onclick="openDoc()" title="数据更新说明与未更新理由">数据说明</button><a href="cycle_report.html" class="report-link">周期报告</a></div></div></header>
+<header class="header"><div class="header-inner"><a class="header-brand" href="/" aria-label="术理资管系统"><img class="header-brand-mark" src="/assets/favicon.ico?v=2" alt=""><span class="header-brand-copy"><strong>术理资管</strong><small>ASSET INTELLIGENCE</small></span></a><div class="header-right"><div id="liveClock"></div><div class="cycle-badge" id="cycleBadge">--</div><div class="health-badge" id="healthBadge" title=""></div><button id="themeBtn" class="sync-btn" onclick="toggleTheme()">深色模式</button><button id="syncBtn" class="sync-btn" onclick="triggerUpdate()">同步更新</button><button id="docBtn" class="sync-btn" onclick="openDoc()" title="数据更新说明与未更新理由">数据说明</button><a href="cycle_report.html" class="report-link">周期报告</a><nav class="page-toc open" id="pageToc" aria-label="页面目录"><button class="toc-toggle" id="tocToggle" type="button" aria-expanded="true" aria-controls="tocPanel"><span aria-hidden="true">☰</span> 页面目录 <span aria-hidden="true">⌄</span></button><div class="toc-panel" id="tocPanel"><div class="toc-title">快速跳转</div><a href="#releaseCalendar">数据发布日历</a><a href="#indicatorSection">宏观指标矩阵</a><a href="#analysisSection">趋势与数据分析</a><a href="#cycleSection">周期分析总览</a><a href="#commentarySection">数据解读</a><a href="#indReadSection">指标解读</a></div></nav></div></div></header>
 <div class="app-container">
 <div class="calendar-card" id="releaseCalendar"></div>
 <div class="kpi-row" id="kpiRow"></div>
-<div class="section-title" id="indicatorSection">宏观指标监测</div>
+<div class="section-title" id="indicatorSection">宏观指标检测</div>
 <div class="toolbar"><input id="indSearch" class="search-input" type="search" placeholder="搜索指标名称…"><button class="filter-chip active" data-filter="all">全部</button><button class="filter-chip" data-filter="leading">领先</button><button class="filter-chip" data-filter="coincident">同步</button><button class="filter-chip" data-filter="lagging">滞后</button><button class="filter-chip" data-filter="stale">仅看陈旧</button><select id="caliberFilter" class="range-select" style="margin:0"><option value="">全部口径</option><option>生产法</option><option>支出法</option><option>收入法</option><option>价格金融</option><option>景气预期</option></select><select id="groupMode" class="range-select" style="margin:0" title="切换指标矩阵的分组方式"><option value="cycle">按周期分组</option><option value="caliber">按核算分组</option></select><button id="colorSwapBtn" class="filter-chip" title="切换改善色：绿=改善 / 红=改善">绿=改善</button><div class="toolbar-legend"><span class="lg" style="background:var(--green)"></span>改善<span class="lg" style="background:var(--red)"></span>恶化<span class="lg" style="background:#ff9800"></span>数据陈旧</div></div>
 <div class="indicator-grid" id="indicatorGrid"></div>
 <div class="tabs-section" id="analysisSection">
@@ -461,7 +467,6 @@ html.light .doc-panel{background:#ffffff;color:#1f2937;box-shadow:0 28px 70px rg
 </div>
 <footer class="footer"><p>数据来源：国家统计局 · 中国人民银行 · 海关总署 · 交通运输部 · 财政部 · 中国外汇交易中心 · 上交所 · 深交所 · 中证指数公司</p><p>更新时间：<span id="updateTime">--</span> · 本面板仅供研究参考，不构成投资建议</p></footer>
 </div>
-<nav class="page-toc" id="pageToc" aria-label="页面目录"><button class="toc-toggle" id="tocToggle" type="button" aria-expanded="false" aria-controls="tocPanel"><span aria-hidden="true">☰</span> 页面目录</button><div class="toc-panel" id="tocPanel"><div class="toc-title">快速跳转</div><a href="#releaseCalendar">数据发布日历</a><a href="#indicatorSection">宏观指标矩阵</a><a href="#analysisSection">趋势与数据分析</a><a href="#cycleSection">周期分析总览</a><a href="#commentarySection">数据解读</a><a href="#indReadSection">指标解读</a></div></nav>
 <script>(function(){var nav=document.getElementById('pageToc'),btn=document.getElementById('tocToggle');if(!nav||!btn)return;function close(){nav.classList.remove('open');btn.setAttribute('aria-expanded','false')}btn.addEventListener('click',function(){var on=nav.classList.toggle('open');btn.setAttribute('aria-expanded',String(on))});nav.querySelectorAll('a').forEach(function(a){a.addEventListener('click',close)});document.addEventListener('click',function(e){if(!nav.contains(e.target))close()});document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});if('IntersectionObserver'in window){var io=new IntersectionObserver(function(entries){entries.forEach(function(entry){if(entry.isIntersecting){nav.querySelectorAll('a').forEach(function(a){a.classList.toggle('active',a.hash==='#'+entry.target.id)})}})},{rootMargin:'-20% 0px -70% 0px'});nav.querySelectorAll('a').forEach(function(a){var el=document.querySelector(a.getAttribute('href'));if(el)io.observe(el)})}})();</script>
 <script>(function(){var c=document.getElementById('particleCanvas');var t=c.getContext('2d');var p=[];function rs(){c.width=window.innerWidth;c.height=window.innerHeight}rs();window.addEventListener('resize',rs);for(var i=0;i<60;i++){p.push({x:Math.random()*(c.width||window.innerWidth),y:Math.random()*(c.height||window.innerHeight),vx:(Math.random()-0.5)*0.4,vy:(Math.random()-0.5)*0.4,r:Math.random()*1.5+0.5,a:Math.random()*0.45+0.2})}function dr(){if(!c.width)c.width=window.innerWidth;if(!c.height)c.height=window.innerHeight;t.clearRect(0,0,c.width,c.height);for(var i=0;i<p.length;i++){var pt=p[i];pt.x+=pt.vx;pt.y+=pt.vy;if(pt.x<0)pt.x=c.width;if(pt.x>c.width)pt.x=0;if(pt.y<0)pt.y=c.height;if(pt.y>c.height)pt.y=0;t.beginPath();t.arc(pt.x,pt.y,pt.r,0,Math.PI*2);t.fillStyle='rgba(0,212,255,'+pt.a+')';t.fill()}for(var i=0;i<p.length;i++){for(var j=i+1;j<p.length;j++){var dx=p[i].x-p[j].x;var dy=p[i].y-p[j].y;var d=Math.sqrt(dx*dx+dy*dy);if(d<150){t.beginPath();t.moveTo(p[i].x,p[i].y);t.lineTo(p[j].x,p[j].y);t.strokeStyle='rgba(0,212,255,'+(0.06*(1-d/150))+')';t.lineWidth=0.5;t.stroke()}}}requestAnimationFrame(dr)}dr()})();</script>
 <script>
