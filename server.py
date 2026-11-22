@@ -39,7 +39,7 @@ def verify(password, encoded):
 
 class Base(tornado.web.RequestHandler):
     def prepare(self):
-        if self.request.path in ("/login", "/static/login.css"):
+        if self.request.path in ("/login", "/static/login.css", "/assets/favicon.ico"):
             return
         if not self.get_secure_cookie("auth_user"):
             if self.request.path.startswith("/api/"):
@@ -93,16 +93,6 @@ class API(Base):
     def get(self):
         if self.request.path == "/api/status":
             self.write({"ok": True, **UPDATE})
-        elif self.request.path.startswith("/api/news"):
-            from urllib.parse import urlparse, parse_qs
-            q = parse_qs(urlparse(self.request.uri).query)
-            try:
-                import news_feed
-                items = news_feed.get_macro_news(limit=min(max(int(q.get("limit", [30])[0]), 1), 100), force=q.get("force", ["0"])[0] == "1")
-                self.write({"ok": True, "count": len(items), "items": items})
-            except Exception as exc:
-                self.set_status(500)
-                self.write({"ok": False, "message": str(exc)})
         else:
             self.set_status(404)
             self.write({"ok": False})
