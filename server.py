@@ -14,7 +14,6 @@ import tornado.ioloop
 import tornado.web
 from news_feed import get_macro_news_snapshot
 from research_feed import get_macro_reports_snapshot
-from research_review import get_research_review_snapshot
 
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
@@ -53,15 +52,7 @@ class API(tornado.web.RequestHandler):
         elif path == "news":
             self.write(await asyncio.to_thread(get_macro_news_snapshot))
         elif path == "research":
-            snapshot = await asyncio.to_thread(get_macro_reports_snapshot)
-            try:
-                analysis = await asyncio.to_thread(
-                    lambda: json.loads((DATA / "analysis_result.json").read_text(encoding="utf-8")))
-            except (OSError, ValueError):
-                analysis = {}
-            snapshot["review"] = await asyncio.to_thread(
-                get_research_review_snapshot, snapshot, analysis)
-            self.write(snapshot)
+            self.write(await asyncio.to_thread(get_macro_reports_snapshot))
         else:
             self.set_status(404)
             self.write({"ok": False})
