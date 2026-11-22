@@ -627,7 +627,7 @@ html.light .report-note-editor textarea{background:#fff;border-color:#dce6ef;col
 <div id="marketViewsContainer"></div>
 <div class="section-title" id="indReadSection">指标解读</div>
 <div class="ind-read">
-<div class="ind-read-head"><select id="indReadSelect" class="range-select" style="margin:0;min-width:260px;"><option value="">选择指标…</option></select><span class="mv-note" style="margin:0;">选择后显示该指标的走势、数值、预期、影响，并附对应机构观点</span></div>
+<div class="ind-read-head"><select id="indReadSelect" class="range-select" style="margin:0;min-width:260px;"><option value="">选择指标…</option></select><span class="mv-note" style="margin:0;">选择后显示该指标的走势、数值、预期与影响</span></div>
 <div id="indReadPanel"></div>
 </div>
 <footer class="footer"><p>数据来源：国家统计局 · 中国人民银行 · 海关总署 · 交通运输部 · 财政部 · 中国外汇交易中心 · 上交所 · 深交所 · 中证指数公司</p><p>更新时间：<span id="updateTime">--</span> · 本面板仅供研究参考，不构成投资建议</p></footer>
@@ -799,9 +799,6 @@ if(nrPast){obsLine='<li>逾期未更新：'+(nr.daily?'正常应于 <b>'+nr.date
 else{obsLine='<li>预计下次发布窗口：<b>'+nr.date+'</b>'+(nr.daily?'（'+nr.note+'）':'（对应 '+nr.period+' 数据，'+nr.note+'）')+'</li>'}
 cards+=card('预期与观察','<ul>'+obsLine+'<li>重点关注：'+(meta?meta.watch:'下一期数据与趋势是否延续')+'</li></ul>');
 cards+=card('影响与传导','<ul><li>'+(meta?meta.impact:'该指标的传导路径暂未收录，可结合所属口径理解。')+'</li></ul>');
-var views=(meta&&meta.views)||[];var vh='';
-if(views.length){var cnt={};views.forEach(function(v){cnt[v.stance]=(cnt[v.stance]||0)+1});var sum=Object.keys(cnt).map(function(k){return k+' '+cnt[k]+' 条'}).join('、');vh='<ul>';views.forEach(function(v){var cls=(v.stance.indexOf('分歧')>=0||v.stance.indexOf('时点差')>=0)?'part':'ok';vh+='<li class="ind-view-item"><div class="ind-view-head"><span class="org">'+v.org+'</span><span>'+v.date+'</span><span class="mv-stance '+cls+'">'+v.stance+'</span></div><div class="ind-view-text">「'+v.view+'」<a class="ind-view-link" href="'+v.link+'" target="_blank" rel="noopener">原文 ↗</a></div><div class="ind-view-note">对照：'+v.note+'</div></li>'});vh+='</ul><div class="mv-note" style="margin-top:6px;">收录 '+views.length+' 条相关观点（'+sum+'）。</div>'}else{vh='<div class="mv-note">暂未收录针对该指标的机构观点，可结合该指标的趋势、数据说明与原始出处判断。</div>'}
-cards+=card('机构观点与一致性检验',vh,true);
 el.innerHTML='<div class="ind-read-grid">'+posHtml+cards+'</div>';renderIndCharts(ind)}
 function renderIndCharts(ind){if(!window.echarts){ensureEcharts(function(){renderIndCharts(ind)});return}var ts=(ind.ts_data||[]).filter(function(p){return p.value!=null});if(!ts.length)return;var dates=ts.map(function(p){return p.date.slice(0,10)});var vals=ts.map(function(p){return p.value});
 var isDaily=(ind.frequency||'').indexOf('每日')>=0,isQ=(ind.frequency||'').indexOf('季度')>=0;var W=isDaily?[20,60]:(isQ?[2,4]:[3,6]);
