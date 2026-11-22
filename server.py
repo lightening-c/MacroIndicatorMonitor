@@ -121,6 +121,11 @@ class API(Base):
 
 
 class Dashboard(Base, tornado.web.StaticFileHandler):
+    def get(self, path="dashboard.html", include_body=True):
+        if not path:
+            path = "dashboard.html"
+        return super().get(path, include_body=include_body)
+
     def set_extra_headers(self, path):
         self.set_header("Cache-Control", "no-cache")
 
