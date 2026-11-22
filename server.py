@@ -1,15 +1,19 @@
 """Public macro indicator dashboard."""
+import asyncio
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import threading
+import time
 from datetime import datetime
 from urllib.parse import urlsplit
 
 import tornado.ioloop
 import tornado.web
+from news_feed import get_macro_news_snapshot
+from research_feed import get_macro_reports_snapshot
 
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
@@ -42,9 +46,13 @@ def update_job():
 
 
 class API(tornado.web.RequestHandler):
-    def get(self, path=""):
-        if self.request.path == "/api/status":
+    async def get(self, path=""):
+        if path == "status":
             self.write({"ok": True, **UPDATE})
+        elif path == "news":
+            self.write(await asyncio.to_thread(get_macro_news_snapshot))
+        elif path == "research":
+            self.write(await asyncio.to_thread(get_macro_reports_snapshot))
         else:
             self.set_status(404)
             self.write({"ok": False})
@@ -85,7 +93,18 @@ def make_app():
     ], debug=False)
 
 
+def _refresh_feed_loop(refresh, interval):
+    while True:
+        try:
+            refresh(force=True)
+        except Exception as exc:
+            print(f"[WARN] feed refresh failed: {type(exc).__name__}: {exc}", flush=True)
+        time.sleep(interval)
+
+
 if __name__ == "__main__":
     app = make_app()
     app.listen(int(os.environ.get("PORT", "4321")), address="127.0.0.1", xheaders=True)
+    threading.Thread(target=_refresh_feed_loop, args=(get_macro_news_snapshot, 300), daemon=True).start()
+    threading.Thread(target=_refresh_feed_loop, args=(get_macro_reports_snapshot, 4 * 60 * 60), daemon=True).start()
     tornado.ioloop.IOLoop.current().start()

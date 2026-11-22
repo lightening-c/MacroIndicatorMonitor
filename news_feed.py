@@ -1,201 +1,135 @@
-"""
-指标监测 — 市场资讯
-聚合：东方财富全球快讯、新华网、人民日报(人民网)、求是网、证监会
-带 5 分钟缓存。所有来源失败时返回上一次缓存。
-"""
-import re
+"""Cached macro and markets headlines from the Eastmoney and CLS public feeds."""
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
+import threading
 import time
-from datetime import datetime
-import urllib.request
-from urllib.parse import urljoin
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
-UA = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                  "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
-}
-
-KEYWORDS = [
-    "宏观", "GDP", "PMI", "社融", "信贷", "CPI", "PPI", "通胀", "通缩",
-    "降准", "降息", "央行", "货币政策", "财政", "专项债", "国债", "国债收益率",
-    "汇率", "人民币", "出口", "进口", "外贸", "关税",
-    "房地产", "楼市", "地产", "基建", "失业", "就业率",
-    "美联储", "美债", "国常会", "发改委", "统计局", "财政部", "证监会",
-    "国务院", "国新办", "LPR", "监管", "上市公司", "退市", "IPO", "基金",
-    "期货", "债券", "利率", "资本市场", "金融", "经济", "消费", "投资",
-    "发展", "改革", "政策", "市场", "产业", "企业", "开放", "增长", "稳",
-    "价格", "收入", "就业", "贸易", "制造业", "服务业", "进出口",
-]
-
-_cache = {"ts": 0.0, "items": []}
 _TTL = 300
+_LOCK = threading.Lock()
+_CACHE = {"ts": 0.0, "updated_at": None, "items": [], "sources": [], "error": None}
+_KEYWORDS = (
+    "宏观", "GDP", "PMI", "社融", "信贷", "CPI", "PPI", "通胀", "通缩",
+    "降准", "降息", "央行", "货币政策", "财政", "专项债", "国债", "收益率",
+    "汇率", "人民币", "出口", "进口", "外贸", "关税", "房地产", "楼市",
+    "地产", "基建", "就业", "美联储", "美债", "LPR", "债券", "利率",
+    "资本市场", "金融", "经济", "消费", "投资", "制造业", "服务业",
+    "A股", "股市", "港股", "大宗商品", "监管", "上市公司", "交易所",
+)
 
 
-def _get(url, timeout=15):
-    req = urllib.request.Request(url, headers=UA)
-    return urllib.request.urlopen(req, timeout=timeout).read().decode("utf-8", "ignore")
-
-
-def _norm_time(s):
-    s = (s or "").strip()
-    if not s:
+def _text(value):
+    if value is None:
         return ""
-    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d",
-                "%Y/%m/%d %H:%M", "%Y/%m/%d"):
-        try:
-            return datetime.strptime(s, fmt).strftime("%Y-%m-%d %H:%M:%S")
-        except Exception:
-            continue
-    m = re.search(r"(\d{4})-(\d{2})-(\d{2})", s)
-    if m:
-        return f"{m.group(1)}-{m.group(2)}-{m.group(3)} 00:00:00"
-    return ""
+    text = str(value).strip()
+    return "" if text.lower() in {"nan", "nat", "none"} else text
 
 
-def _match(text):
-    return any(k in text for k in KEYWORDS)
+def _is_relevant(title, summary):
+    text = title + " " + summary
+    return any(word.lower() in text.lower() for word in _KEYWORDS)
+
+
+def _timestamp(value):
+    text = _text(value)
+    if not text:
+        return ""
+    try:
+        return datetime.fromisoformat(text.replace("T", " ")).strftime("%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return text[:19]
 
 
 def fetch_eastmoney():
-    import akshare as ak
-    df = ak.stock_news_global_em()
-    out = []
-    for _, row in df.iterrows():
-        title = str(row.get("标题") or "").strip()
-        summary = str(row.get("摘要") or "").strip()
-        if not title or not _match(title + summary):
+    params = {"client": "web", "biz": "web_724", "fastColumn": "102",
+              "sortEnd": "", "pageSize": "200", "req_trace": "1710315450384"}
+    url = "https://np-weblist.eastmoney.com/comm/web/getFastNewsList?" + urlencode(params)
+    request = Request(url, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://kuaixun.eastmoney.com/"})
+    with urlopen(request, timeout=12) as response:
+        payload = json.loads(response.read().decode("utf-8", "replace"))
+    rows = []
+    for row in (payload.get("data") or {}).get("fastNewsList") or []:
+        title, summary = _text(row.get("title")), _text(row.get("summary"))
+        if not title or not _is_relevant(title, summary):
             continue
-        out.append({"title": title, "summary": summary[:160],
-                    "time": _norm_time(str(row.get("发布时间") or "")),
-                    "link": str(row.get("链接") or ""), "source": "东方财富"})
-    return out
+        code = _text(row.get("code"))
+        rows.append({"title": title, "summary": summary[:220],
+                     "time": _timestamp(row.get("showTime")),
+                     "link": f"https://finance.eastmoney.com/a/{code}.html" if code else "https://kuaixun.eastmoney.com/",
+                     "source": "东方财富"})
+    return rows
 
 
-def _scrape_links(url, pattern, source, time_from_url=True):
-    """通用：抓取页面内符合 pattern 的 (链接, 标题)，时间从 URL 里的 YYYYMMDD 解析。"""
-    html = _get(url)
-    out, seen = [], set()
-    for href, title in re.findall(r'<a[^>]+href="([^"]+)"[^>]*>([^<]{5,80})</a>', html):
-        m = re.search(pattern, href)
-        if not m:
+def fetch_cls():
+    url = "https://www.cls.cn/v1/roll/get_roll_list"
+    params = {"app": "CailianpressWeb", "category": "", "last_time": int(time.time()),
+              "os": "web", "refresh_type": "1", "rn": "20", "sv": "8.4.6"}
+    raw = urlencode(params)
+    params["sign"] = hashlib.md5(hashlib.sha1(raw.encode("utf-8")).hexdigest().encode("utf-8")).hexdigest()
+    request = Request(url + "?" + urlencode(params), headers={
+        "User-Agent": "Mozilla/5.0", "Referer": "https://www.cls.cn/telegraph"})
+    with urlopen(request, timeout=12) as response:
+        payload = json.loads(response.read().decode("utf-8", "replace"))
+    rows = []
+    for row in (payload.get("data") or {}).get("roll_data") or []:
+        title, summary = _text(row.get("title")), _text(row.get("content"))
+        if not title or not _is_relevant(title, summary):
             continue
-        title = " ".join(title.split())
-        if not title or title in seen or not _match(title):
-            continue
-        seen.add(title)
-        t = ""
-        if time_from_url:
-            g = re.search(r"20(\d{2})[/-]?(\d{2})[/-]?(\d{2})", href)
-            if g:
-                y, mo, d = "20" + g.group(1), g.group(2), g.group(3)
-                t = f"{y}-{mo}-{d} 00:00:00"
-        if href.startswith("//"):
-            href = "https:" + href
+        try:
+            published = datetime.fromtimestamp(int(row.get("ctime")), timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
+        except (TypeError, ValueError, OSError):
+            published = ""
+        rows.append({"title": title, "summary": summary[:220],
+                     "time": _timestamp(published), "link": "https://www.cls.cn/telegraph",
+                     "source": "财联社"})
+    return rows
+
+
+def get_macro_news_snapshot(force=False):
+    now = time.time()
+    with _LOCK:
+        if not force and _CACHE["items"] and now - _CACHE["ts"] < _TTL:
+            return {**_CACHE, "cached": True}
+
+        sources = [("东方财富", fetch_eastmoney), ("财联社", fetch_cls)]
+        items, source_status = [], []
+        with ThreadPoolExecutor(max_workers=len(sources)) as pool:
+            jobs = [(name, pool.submit(fetch)) for name, fetch in sources]
+            for name, job in jobs:
+                try:
+                    records = job.result(timeout=22)
+                    items.extend(records)
+                    source_status.append({"name": name, "ok": True, "count": len(records)})
+                except Exception as exc:
+                    source_status.append({"name": name, "ok": False,
+                                          "error": f"{type(exc).__name__}: {str(exc)[:120]}"})
+
+        seen, unique = set(), []
+        for item in items:
+            key = item["title"].strip().lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(item)
+        unique.sort(key=lambda item: item.get("time", ""), reverse=True)
+
+        if unique:
+            partial_error = None
+            if any(not source["ok"] for source in source_status):
+                unavailable = "、".join(source["name"] for source in source_status if not source["ok"])
+                partial_error = f"部分资讯源暂不可用：{unavailable}"
+            _CACHE.update(ts=time.time(), updated_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                          items=unique[:30], sources=source_status, error=partial_error)
+        elif not _CACHE["items"]:
+            _CACHE.update(sources=source_status, error="资讯源暂时没有返回相关内容")
         else:
-            href = urljoin(url, href)
-        out.append({"title": title, "summary": "", "time": t,
-                    "link": href, "source": source})
-    return out
-
-
-def fetch_xinhua():
-    return _scrape_links("https://www.news.cn/", r"/20\d{6}/", "新华网")
-
-
-def fetch_people():
-    return _scrape_links("http://www.people.com.cn/", r"/n1/20\d{2}/\d{4}/", "人民日报")
-
-
-def fetch_qstheory():
-    return _scrape_links("https://www.qstheory.cn/economy/index.htm",
-                         r"/20\d{6}/", "求是")
-
-
-def fetch_stats():
-    return _scrape_links("https://www.stats.gov.cn/sj/zxfb/", r"t20\d{6}", "国家统计局")
-
-
-def fetch_ndrc():
-    return _scrape_links("https://www.ndrc.gov.cn/xwdt/xwfb/", r"t20\d{6}", "发改委")
-
-
-def fetch_gov():
-    import json
-    url = ("https://sousuo.www.gov.cn/search-gov/data?t=zhengcelibrary_gw&q=&timetype=timeqb"
-           "&mintime=&maxtime=&sort=pubtime&sortType=1&searchfield=title&p=1&n=15")
-    data = json.loads(_get(url))
-    lst = (data.get("searchVO") or {}).get("listVO") or []
-    out = []
-    for it in lst:
-        title = " ".join((it.get("title") or "").split())
-        if not title or not _match(title):
-            continue
-        out.append({"title": title, "summary": (it.get("summary") or "")[:160],
-                    "time": _norm_time((it.get("pubtimeStr") or "").replace(".", "-")),
-                    "link": it.get("url") or "", "source": "国务院"})
-    return out
-
-
-def fetch_csrc():
-    html = _get("https://www.csrc.gov.cn/csrc/index.shtml")
-    out, seen = [], set()
-    year = datetime.now().year
-    for href, title, md in re.findall(
-            r'<a[^>]+href="(/csrc/[^"]+)"[^>]*>([^<]{5,80})</a>\s*<span class="time">\s*(\d{2}-\d{2})',
-            html, re.S):
-        title = title.strip()
-        if not title or title in seen:
-            continue
-        seen.add(title)
-        if "行政复议" in title:
-            continue
-        mon, day = md.split("-")
-        y = year if int(mon) <= datetime.now().month else year - 1
-        out.append({"title": title, "summary": "",
-                    "time": f"{y}-{mon}-{day} 00:00:00",
-                    "link": "https://www.csrc.gov.cn" + href, "source": "证监会"})
-    return out
+            _CACHE["sources"] = source_status
+            _CACHE["error"] = "本轮抓取失败，继续显示上次成功结果"
+        return {**_CACHE, "cached": False}
 
 
 def get_macro_news(limit=30, force=False):
-    now = time.time()
-    if not force and _cache["items"] and now - _cache["ts"] < _TTL:
-        return _cache["items"][:limit]
-
-    items = []
-    # 每个来源设上限，保证官方媒体不会被快讯流淹没
-    sources = [(fetch_eastmoney, 12), (fetch_xinhua, 8), (fetch_people, 8),
-               (fetch_qstheory, 8), (fetch_csrc, 10),
-               (fetch_stats, 10), (fetch_ndrc, 10), (fetch_gov, 10)]
-    for fn, cap in sources:
-        try:
-            items.extend(fn()[:cap])
-        except Exception:
-            continue
-
-    seen, uniq = set(), []
-    for it in items:
-        key = it["title"][:40]
-        if key in seen:
-            continue
-        seen.add(key)
-        uniq.append(it)
-    uniq.sort(key=lambda x: x.get("time") or "", reverse=True)
-
-    # 每个来源先保底 2 条，保证官方来源不被快讯流淹没；再按时间补足
-    per, picked = {}, []
-    for it in uniq:
-        src = it.get("source", "")
-        if per.get(src, 0) < 2:
-            picked.append(it)
-            per[src] = per.get(src, 0) + 1
-    chosen = {id(x) for x in picked}
-    for it in uniq:
-        if len(picked) >= limit:
-            break
-        if id(it) not in chosen:
-            picked.append(it)
-    picked.sort(key=lambda x: x.get("time") or "", reverse=True)
-
-    if picked:
-        _cache.update(ts=now, items=picked)
-    return picked[:limit]
+    return get_macro_news_snapshot(force=force)["items"][:limit]

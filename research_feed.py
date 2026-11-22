@@ -1,0 +1,94 @@
+"""Latest public macro research metadata from Sina Finance's report index."""
+from datetime import datetime
+from html.parser import HTMLParser
+import threading
+import time
+from urllib.request import Request, urlopen
+
+_URL = "https://stock.finance.sina.com.cn/stock/go.php/vReport_List/kind/macro/index.phtml"
+_TTL = 4 * 60 * 60
+_LOCK = threading.Lock()
+_CACHE = {"ts": 0.0, "updated_at": None, "items": [], "error": None}
+
+
+class _ReportParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.rows = []
+        self.row = None
+        self.cell = None
+        self.link = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "tr":
+            self.row = []
+        elif tag == "td" and self.row is not None:
+            self.cell = {"text": [], "href": ""}
+        elif tag == "a" and self.cell is not None:
+            self.link = attrs.get("href", "")
+            if self.link:
+                self.cell["href"] = self.link
+
+    def handle_data(self, data):
+        if self.cell is not None:
+            text = " ".join(data.split())
+            if text:
+                self.cell["text"].append(text)
+
+    def handle_endtag(self, tag):
+        if tag == "a":
+            self.link = None
+        elif tag == "td" and self.cell is not None and self.row is not None:
+            self.row.append({"text": " ".join(self.cell["text"]), "href": self.cell["href"]})
+            self.cell = None
+        elif tag == "tr" and self.row is not None:
+            self.rows.append(self.row)
+            self.row = None
+
+
+def _fetch():
+    request = Request(_URL, headers={"User-Agent": "Mozilla/5.0 (compatible; MacroIndicatorMonitor/1.0)"})
+    with urlopen(request, timeout=18) as response:
+        html = response.read().decode("gb18030", "replace")
+
+    parser = _ReportParser()
+    parser.feed(html)
+    items = []
+    for row in parser.rows:
+        if len(row) < 6:
+            continue
+        title, kind, date, organization, analyst = (row[i]["text"] for i in (1, 2, 3, 4, 5))
+        href = row[1]["href"]
+        if not title or kind != "宏观" or not date or not organization or not href:
+            continue
+        if href.startswith("//"):
+            href = "https:" + href
+        elif href.startswith("/"):
+            href = "https://stock.finance.sina.com.cn" + href
+        elif not href.startswith("https://"):
+            continue
+        items.append({"title": title, "date": date, "organization": organization,
+                      "analyst": analyst, "link": href, "source": "新浪财经研报列表"})
+
+    items.sort(key=lambda item: item["date"], reverse=True)
+    return items[:20]
+
+
+def get_macro_reports_snapshot(force=False):
+    now = time.time()
+    with _LOCK:
+        if not force and _CACHE["items"] and now - _CACHE["ts"] < _TTL:
+            return {**_CACHE, "cached": True}
+        try:
+            items = _fetch()
+            if not items:
+                raise ValueError("研报列表没有解析出宏观报告")
+            _CACHE.update(ts=time.time(), updated_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                          items=items, error=None)
+        except Exception as exc:
+            if not _CACHE["items"]:
+                _CACHE["error"] = f"研报源暂不可用：{type(exc).__name__}"
+            else:
+                _CACHE["error"] = "本轮抓取失败，继续显示上次成功结果"
+        return {**_CACHE, "cached": False}
