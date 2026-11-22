@@ -34,6 +34,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 .sync-btn.updating{animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
 .calendar-card{position:relative;background:var(--panel-bg);border:1px solid var(--card-border);border-radius:14px;padding:12px 14px;margin:12px 0 4px;box-shadow:0 5px 18px rgba(2,8,20,0.12)}
+#healthBadge{display:none!important}
 html.light .calendar-card{background:linear-gradient(180deg,#fff 0%,#f7faff 100%);border-color:#dce6ef;box-shadow:0 5px 18px rgba(33,60,85,.08)}
 .cal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .cal-title{font-family:'Orbitron',sans-serif;font-size:0.98rem;color:#e2e8f0;letter-spacing:0.02em;display:flex;align-items:center;gap:8px}
@@ -53,7 +54,7 @@ html.light .calendar-card{background:linear-gradient(180deg,#fff 0%,#f7faff 100%
 .cal-cell.today{border-color:#38bdf8;box-shadow:0 0 0 1px #38bdf8 inset}
 .cal-date{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 4px;border-radius:13px;font-size:.82rem;font-weight:700;color:var(--text-main);letter-spacing:-0.02em;line-height:1}
 .cal-cell.today .cal-date{background:#0ea5e9;color:#fff}
-.cal-cell.weekend .cal-date{color:#cbd5e1}
+.cal-cell.weekend .cal-date{color:var(--text-main)}
 .cal-ev{font-size:.68rem;line-height:1.35;margin-top:3px;padding:3px 6px;border-radius:6px;background:rgba(56,189,248,0.12);color:#7dd3fc;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;font-weight:600}
 .cal-ev:before{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:#38bdf8;margin-right:5px;vertical-align:1px}
 .cal-ev.core{background:rgba(251,191,36,0.14);color:#fbbf24}
@@ -67,7 +68,15 @@ html.light .cal-cell{background:#fff;border-color:#e2e8f0}
 html.light .cal-cell.weekend{background:#f6f8fb}
 html.light .cal-date{color:#334155}
 html.light .cal-detail{background:#f8fafc;color:#475569;border-color:#e2e8f0}
-.cal-detail b{color:#f1f5f9}
+.cal-detail b{color:var(--text)}
+html.light .cal-cell.weekend .cal-date{color:#475569}
+html.light .cal-ev{background:#e8f3fb;color:#155e86}
+html.light .cal-ev.core{background:#fff4d6;color:#8a5b00}
+html.light .cal-more{color:#64748b}
+html.light .cal-detail b{color:#1e293b}
+html.light .cal-tip{background:#fff;border-color:#d7e0e8;color:#334155;box-shadow:0 10px 28px rgba(15,23,42,.16)}
+html.light .cal-tip .t-name{color:#1e293b}
+html.light .cal-tip .t-src,html.light .cal-reason{color:#64748b}
 .cal-period{color:#94a3b8;font-size:0.76rem}
 .cal-src{color:#94a3b8;font-size:0.74rem}
 .cal-tip{position:absolute;display:none;z-index:50;max-width:300px;background:#141c28;border:1px solid rgba(255,255,255,0.12);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,0.45);padding:9px 12px;font-size:0.8rem;line-height:1.65;color:#cbd5e1;pointer-events:none}
@@ -78,26 +87,26 @@ html.light .cal-detail{background:#f8fafc;color:#475569;border-color:#e2e8f0}
 .cal-st-warn{color:#f59e0b}
 .cal-reason{color:#94a3b8;font-size:0.72rem}
 .cal-fit-1 .cal-cell{min-height:80px}
-.cal-fit-1 .cal-date{font-size:1.7rem;min-width:32px;height:32px}
-.cal-fit-1 .cal-ev{font-size:1.02rem;margin-top:3px;padding:2px 6px}
-.cal-fit-1 .cal-dow{font-size:1.7rem}
-.cal-fit-1 .cal-nav{font-size:1.15rem}
-.cal-fit-1 .cal-btn{font-size:1.1rem;padding:2px 10px}
+.cal-fit-1 .cal-date{font-size:.8rem;min-width:25px;height:25px}
+.cal-fit-1 .cal-ev{font-size:.66rem;margin-top:3px;padding:2px 5px}
+.cal-fit-1 .cal-dow{font-size:.7rem}
+.cal-fit-1 .cal-nav{font-size:.84rem}
+.cal-fit-1 .cal-btn{font-size:.82rem;padding:3px 8px}
 .cal-fit-2 .cal-cell{min-height:66px}
-.cal-fit-2 .cal-date{font-size:1.35rem;min-width:28px;height:28px}
-.cal-fit-2 .cal-ev{font-size:0.9rem;margin-top:2px;padding:1px 5px}
-.cal-fit-2 .cal-dow{font-size:1.3rem}
+.cal-fit-2 .cal-date{font-size:.76rem;min-width:24px;height:24px}
+.cal-fit-2 .cal-ev{font-size:.62rem;margin-top:2px;padding:1px 4px}
+.cal-fit-2 .cal-dow{font-size:.66rem}
 .cal-fit-2 .cal-nav{font-size:0.95rem}
 .cal-fit-2 .cal-btn{font-size:0.9rem;padding:1px 8px}
 .cal-fit-2 .cal-detail{font-size:0.74rem;padding:5px 9px}
 .cal-fit-3 .cal-cell{min-height:52px}
-.cal-fit-3 .cal-date{font-size:1.1rem;min-width:24px;height:24px}
-.cal-fit-3 .cal-ev{font-size:0.78rem;margin-top:1px;padding:1px 4px}
-.cal-fit-3 .cal-dow{font-size:1rem}
+.cal-fit-3 .cal-date{font-size:.72rem;min-width:22px;height:22px}
+.cal-fit-3 .cal-ev{font-size:.58rem;margin-top:1px;padding:1px 3px}
+.cal-fit-3 .cal-dow{font-size:.62rem}
 .cal-fit-3 .cal-nav{font-size:0.8rem}
 .cal-fit-3 .cal-btn{font-size:0.76rem;padding:1px 6px}
 .cal-fit-3 .cal-detail{font-size:0.7rem;padding:4px 8px;margin-top:4px}
-@media(max-width:768px){.cal-cell{min-height:64px}.cal-date{min-width:28px;height:28px;font-size:1.3rem}.cal-ev{display:none}.cal-cell.has:after{content:'';position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:7px;height:7px;border-radius:50%;background:#fbbf24}.cal-tip{display:none!important}}
+@media(max-width:768px){.cal-cell{min-height:58px}.cal-date{min-width:24px;height:24px;font-size:.78rem}.cal-ev{display:none}.cal-cell.has:after{content:'';position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:7px;height:7px;border-radius:50%;background:#fbbf24}.cal-tip{display:none!important}}
 .kpi-row{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin:20px 0}
 @media(max-width:1200px){.kpi-row{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:768px){.kpi-row{grid-template-columns:repeat(2,1fr)}}
@@ -705,6 +714,7 @@ function buildDoc(D){
   var h='<div class="doc-head"><h3>数据更新说明</h3><button class="doc-close" onclick="closeDoc()" aria-label="关闭">×</button></div>';
   h+='<div class="doc-meta">最近更新 '+escHtml(D.update_time||'--')+' · 指标 '+(H.total||0)+' 个 · 陈旧 '+stale.length+' 项'+(failed.length?' · 采集失败 '+failed.length+' 项':'')+'</div>';
   h+='<div class="doc-sec"><b>更新流程</b><ul class="doc-list"><li>点「同步更新」依次运行：采集数据 → 分析引擎 → 数据自检，全部通过后页面自动刷新。</li><li>数据来自 akshare 封装的统计局、交易所等公开源；源端未发布新一期时，该指标只能停留在上一期。</li></ul></div>';
+  h+='<div class="doc-sec"><b>更新节奏</b><ul class="doc-list"><li>指标数据不会定时自动采集；点击「同步更新」时才运行一次采集、分析和自检。日历展示的是估算/常规发布日，不代表系统会在该日自动抓取。</li><li>实时资讯在页面打开期间每 5 分钟刷新，数据缓存也为 5 分钟。</li><li>市场机构观点为人工整理，随代码/内容维护更新；点击「同步更新」不会刷新机构观点。</li></ul></div>';
   h+='<div class="doc-sec"><b>陈旧判定</b><ul class="doc-list"><li>按频率设阈值：每日 10 天、月度 75 天、季度 150 天，最新数据超过阈值即标为陈旧。</li><li>陈旧指标保留明细与相关系数，但不参与合成指数和信号汇总，避免旧数据扭曲判断。</li><li>月度阈值卡在发布空窗期，每月月中有若干指标会短暂被判为陈旧，等下月数据发布后自动恢复。</li></ul></div>';
   if(stale.length){
     h+='<div class="doc-sec"><b>未更新理由（'+stale.length+' 项）</b><div class="doc-table-wrap"><table class="doc-table"><tr><th>指标</th><th>分类</th><th>最新数据</th><th>距今 / 阈值</th><th>理由</th></tr>';
