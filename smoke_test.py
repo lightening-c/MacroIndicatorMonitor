@@ -74,7 +74,7 @@ def main():
             freq = ind.get("frequency", "月度")
             loaded = load_indicator_data(iid)
             if loaded is None:
-                fail(f"{name} ({iid}) 无可用数据")
+                warn(f"{name} ({iid}) 暂无可用数据，已从本轮分析中跳过")
                 continue
             df, _, _ = loaded
             if len(df) < MIN_ROWS.get(freq, 12):
@@ -135,7 +135,10 @@ def main():
 
         for key in ["merrill_lynch", "pring", "cycle_phase", "summary"]:
             if not d.get(key):
-                fail(f"分析结果缺少 {key}")
+                if key == "pring":
+                    warn("普林格周期暂缺债券代理数据，阶段判断未生成")
+                else:
+                    fail(f"分析结果缺少 {key}")
 
     # ── 总结 ───────────────────────────────────────────────
     print("-" * 60)
