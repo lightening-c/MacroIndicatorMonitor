@@ -1,6 +1,8 @@
 """Latest public macro research metadata from Sina Finance's report index."""
 from datetime import datetime
 from html.parser import HTMLParser
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import re
 import threading
 import time
 from urllib.request import Request, urlopen
@@ -9,6 +11,80 @@ _URL = "https://stock.finance.sina.com.cn/stock/go.php/vReport_List/kind/macro/i
 _TTL = 4 * 60 * 60
 _LOCK = threading.Lock()
 _CACHE = {"ts": 0.0, "updated_at": None, "items": [], "error": None}
+
+
+class _VisibleTextParser(HTMLParser):
+    """Collect visible report-page text while skipping scripts and styles."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+        self.skip = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style", "noscript"):
+            self.skip += 1
+        elif not self.skip and tag in ("br", "p", "div", "li"):
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style", "noscript") and self.skip:
+            self.skip -= 1
+        elif not self.skip and tag in ("p", "div", "li"):
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if not self.skip and data.strip():
+            self.parts.append(data.strip())
+
+
+def _fetch_abstract(item):
+    """Read only the public core-view section; do not download report attachments."""
+    link = item.get("link", "")
+    if not link.startswith("https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/"):
+        return None
+    request = Request(link, headers={"User-Agent": "Mozilla/5.0 (compatible; MacroIndicatorMonitor/1.0)"})
+    with urlopen(request, timeout=7) as response:
+        raw = response.read(700_000)
+        encoding = response.headers.get_content_charset() or "gb18030"
+    html = raw.decode(encoding, "replace")
+    parser = _VisibleTextParser()
+    parser.feed(html)
+    text = re.sub(r"\s+", " ", " ".join(parser.parts))
+    start = text.find("核心观点")
+    if start < 0:
+        start = text.find("摘要")
+        if start < 0:
+            return None
+        start += 2
+    else:
+        start += len("核心观点")
+    body = text[start:].lstrip(" ：:　")
+    stop_positions = [body.find(marker) for marker in ("风险提示", "风险揭示", "免责声明", "重要声明")]
+    stop_positions = [pos for pos in stop_positions if pos > 0]
+    if stop_positions:
+        body = body[:min(stop_positions)]
+    body = re.sub(r"(?:数据推荐|最新投资评级|目标涨幅排名)[\s\S]*$", "", body).strip()
+    return body[:2200] or None
+
+
+def _enrich_abstracts(items):
+    # The Sina index has metadata only. Fetch a bounded number of public detail
+    # pages concurrently so this work stays off the request/analysis path.
+    targets = items[:12]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = {pool.submit(_fetch_abstract, item): item for item in targets}
+        for future in as_completed(futures):
+            item = futures[future]
+            try:
+                item["abstract"] = future.result()
+                item["abstract_status"] = "ok" if item["abstract"] else "unavailable"
+            except Exception:
+                item["abstract"] = None
+                item["abstract_status"] = "unavailable"
+    for item in items[len(targets):]:
+        item["abstract"] = None
+        item["abstract_status"] = "not_fetched"
+    return items
 
 
 class _ReportParser(HTMLParser):
@@ -72,7 +148,7 @@ def _fetch():
                       "analyst": analyst, "link": href, "source": "新浪财经研报列表"})
 
     items.sort(key=lambda item: item["date"], reverse=True)
-    return items[:20]
+    return _enrich_abstracts(items[:20])
 
 
 def get_macro_reports_snapshot(force=False):
