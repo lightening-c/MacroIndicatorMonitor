@@ -1,175 +1,141 @@
-"""
-宏观数据跟踪 — 本地服务器
-端口 4321, 提供静态文件 + API: POST /api/update 触发全流程更新
-"""
-import http.server
+"""Macro indicator dashboard with authentication shared with AssetManagement."""
+import base64
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
 import subprocess
 import sys
-import os
-import json
-import socket
 import threading
 from datetime import datetime
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-PYTHON = sys.executable
-UPDATE_LOG = os.path.join(BASE_DIR, "data", "update_log.json")
+import tornado.ioloop
+import tornado.web
 
-STATUS = {"running": False, "last_update": None, "last_result": None, "current_step": None}
-
-if os.path.exists(UPDATE_LOG):
-    try:
-        with open(UPDATE_LOG, "r", encoding="utf-8") as f:
-            saved = json.load(f)
-            STATUS["last_update"] = saved.get("last_update")
-            STATUS["last_result"] = saved.get("last_result")
-    except:
-        pass
-
-
-def run_update():
-    STATUS["running"] = True
-    try:
-        steps = [
-            ("采集数据", "fetch_data.py"),
-            ("分析引擎", "analyze.py"),
-            ("数据自检", "smoke_test.py"),
-        ]
-        results = []
-        for i, (name, script) in enumerate(steps):
-            STATUS["current_step"] = f"{i+1}/{len(steps)} {name}"
-            result = subprocess.run(
-                [PYTHON, os.path.join(BASE_DIR, script)],
-                capture_output=True, text=True, cwd=BASE_DIR, timeout=300
-            )
-            ok = result.returncode == 0
-            results.append({"step": name, "ok": ok, "output": result.stdout[-500:] if ok else result.stderr[-500:]})
-            if not ok:
-                break   # stop on failure
-
-        success = all(r["ok"] for r in results)
-        STATUS["last_update"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        STATUS["last_result"] = {"success": success, "steps": results}
-
-        # Redirect to build_dashboard.py output as well if it's there
-        # Remove the step "生成页面" that just calls build dashboard and it doesn't really inject data now.
-
-        with open(UPDATE_LOG, "w", encoding="utf-8") as f:
-            json.dump({"last_update": STATUS["last_update"], "last_result": STATUS["last_result"]}, f, ensure_ascii=False, indent=2)
-
-        return success, results
-    except Exception as e:
-        STATUS["last_result"] = {"success": False, "error": str(e)}
-        return False, [{"step": "异常", "ok": False, "output": str(e)}]
-    finally:
-        STATUS["running"] = False
-        STATUS["current_step"] = None
+BASE = Path(__file__).resolve().parent
+DATA = BASE / "data"
+USERS_FILE = Path(os.environ.get("USERS_FILE", "/root/assetmanagement/资管系统/data/users.json"))
+UPDATE = {"running": False, "last_update": None, "last_result": None, "current_step": None}
+if not os.environ.get("COOKIE_SECRET") or not USERS_FILE.is_file():
+    raise RuntimeError("COOKIE_SECRET and shared USERS_FILE are required")
+try:
+    UPDATE.update(json.loads((DATA / "update_log.json").read_text(encoding="utf-8")))
+except (OSError, ValueError):
+    pass
 
 
-class APIHandler(http.server.SimpleHTTPRequestHandler):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=BASE_DIR, **kwargs)
+def users():
+    return json.loads(USERS_FILE.read_text(encoding="utf-8"))
 
-    def do_POST(self):
-        if self.path == "/api/update":
-            if STATUS["running"]:
-                self.send_json(409, {"ok": False, "message": "更新正在运行中，请稍后再试"})
-                return
-            t = threading.Thread(target=run_update, daemon=True)
-            t.start()
-            self.send_json(200, {"ok": True, "message": "更新已启动"})
+
+def verify(password, encoded):
+    if encoded.startswith("pbkdf2_sha256$"):
+        _, rounds, salt, expected = encoded.split("$", 3)
+        actual = hashlib.pbkdf2_hmac("sha256", password.encode(), base64.urlsafe_b64decode(salt), int(rounds))
+        return hmac.compare_digest(actual, base64.urlsafe_b64decode(expected))
+    return hmac.compare_digest(hashlib.sha256(password.encode()).hexdigest(), encoded)
+
+
+class Base(tornado.web.RequestHandler):
+    def prepare(self):
+        if self.request.path in ("/login", "/static/login.css"):
+            return
+        if not self.get_secure_cookie("auth_user"):
+            if self.request.path.startswith("/api/"):
+                self.set_status(401)
+                self.write({"ok": False, "message": "请先登录"})
+                raise tornado.web.Finish()
+            self.redirect("/login?next=" + self.request.uri)
+            raise tornado.web.Finish()
+        self.xsrf_token
+
+
+class Login(Base):
+    def get(self):
+        self.render("login.html", error="", next=self.get_argument("next", "/"), xsrf=self.xsrf_token.decode())
+
+    def post(self):
+        name, password = self.get_body_argument("username", ""), self.get_body_argument("password", "")
+        user = users().get(name)
+        if user and verify(password, user.get("password", "")):
+            self.set_secure_cookie("auth_user", name, secure=True, samesite="Lax")
+            self.set_secure_cookie("auth_role", user.get("role", "user"), secure=True, samesite="Lax")
+            dest = self.get_body_argument("next", "/")
+            self.redirect(dest if dest.startswith("/") and not dest.startswith("//") else "/")
         else:
-            self.send_json(404, {"ok": False, "message": "Not Found"})
+            self.set_status(401)
+            self.render("login.html", error="账号或密码错误", next=self.get_argument("next", "/"), xsrf=self.xsrf_token.decode())
 
-    def do_GET(self):
-        if self.path == "/api/status":
-            self.send_json(200, {"ok": True, "running": STATUS["running"], "current_step": STATUS["current_step"], "last_update": STATUS["last_update"], "last_result": STATUS["last_result"]})
-        elif self.path.startswith("/api/news"):
+
+def update_job():
+    steps = [("采集数据", "fetch_data.py"), ("分析引擎", "analyze.py"), ("数据自检", "smoke_test.py")]
+    results = []
+    try:
+        for i, (label, script) in enumerate(steps):
+            UPDATE["current_step"] = f"{i+1}/{len(steps)} {label}"
+            p = subprocess.run([sys.executable, str(BASE / script)], cwd=BASE, text=True, capture_output=True, timeout=300)
+            results.append({"step": label, "ok": p.returncode == 0, "output": (p.stdout if p.returncode == 0 else p.stderr)[-500:]})
+            if p.returncode:
+                break
+        UPDATE["last_update"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        UPDATE["last_result"] = {"success": bool(results) and all(x["ok"] for x in results), "steps": results}
+    except Exception as exc:
+        UPDATE["last_result"] = {"success": False, "error": str(exc)}
+    finally:
+        UPDATE["running"] = False
+        UPDATE["current_step"] = None
+        DATA.mkdir(exist_ok=True)
+        (DATA / "update_log.json").write_text(json.dumps({k: UPDATE[k] for k in ("last_update", "last_result")}, ensure_ascii=False), encoding="utf-8")
+
+
+class API(Base):
+    def get(self):
+        if self.request.path == "/api/status":
+            self.write({"ok": True, **UPDATE})
+        elif self.request.path.startswith("/api/news"):
             from urllib.parse import urlparse, parse_qs
-            qs = parse_qs(urlparse(self.path).query)
-            try:
-                limit = int(qs.get("limit", ["30"])[0])
-            except ValueError:
-                limit = 30
-            force = qs.get("force", ["0"])[0] == "1"
+            q = parse_qs(urlparse(self.request.uri).query)
             try:
                 import news_feed
-                items = news_feed.get_macro_news(limit=limit, force=force)
-                self.send_json(200, {"ok": True,
-                                     "updated": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                                     "count": len(items), "items": items})
-            except Exception as e:
-                self.send_json(500, {"ok": False, "message": str(e)})
-        elif self.path == "/":
-            self.path = "/dashboard.html"
-            super().do_GET()
+                items = news_feed.get_macro_news(limit=min(max(int(q.get("limit", [30])[0]), 1), 100), force=q.get("force", ["0"])[0] == "1")
+                self.write({"ok": True, "count": len(items), "items": items})
+            except Exception as exc:
+                self.set_status(500)
+                self.write({"ok": False, "message": str(exc)})
         else:
-            super().do_GET()
+            self.set_status(404)
+            self.write({"ok": False})
 
-    def send_json(self, code, data):
-        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", len(body))
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.end_headers()
-        self.wfile.write(body)
-
-    def do_OPTIONS(self):
-        self.send_response(200)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
-        self.end_headers()
-
-    def log_message(self, format, *args):
-        print(f"[{datetime.now().strftime('%H:%M:%S')}] {args[0]}")
-
-    def end_headers(self):
-        # 静态资源短缓存、页面不缓存，避免浏览器拿旧 HTML/JS
-        if self.path.startswith("/assets/echarts"):
-            self.send_header("Cache-Control", "public, max-age=604800")
-        elif not self.path.startswith("/api/"):
-            self.send_header("Cache-Control", "no-cache")
-        super().end_headers()
+    def post(self):
+        if self.request.path != "/api/update":
+            self.set_status(404)
+            return
+        if UPDATE["running"]:
+            self.set_status(409)
+            self.write({"ok": False, "message": "更新正在运行中"})
+            return
+        UPDATE["running"] = True
+        threading.Thread(target=update_job, daemon=True).start()
+        self.write({"ok": True, "message": "更新已启动"})
 
 
-class SingleInstanceHTTPServer(http.server.ThreadingHTTPServer):
-    allow_reuse_address = False
-    daemon_threads = True
+class Dashboard(Base, tornado.web.StaticFileHandler):
+    def set_extra_headers(self, path):
+        self.set_header("Cache-Control", "no-cache")
 
 
-def port_in_use(port):
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.settimeout(1)
-        return s.connect_ex(("127.0.0.1", port)) == 0
-
-
-def main():
-    port = 4321
-    if port_in_use(port):
-        print(f"\n[错误] 端口 {port} 已被占用，说明已有一个服务在运行。")
-        print(f"       请直接使用 http://localhost:{port} ，")
-        print(f"       或先关闭那个窗口再启动本服务。\n")
-        sys.exit(1)
-    try:
-        server = SingleInstanceHTTPServer(("0.0.0.0", port), APIHandler)
-    except OSError:
-        print(f"\n[错误] 无法绑定端口 {port}，可能已被其他程序占用。\n")
-        sys.exit(1)
-    print(f"\n{'='*60}")
-    print(f"  宏观数据跟踪服务器")
-    print(f"  http://localhost:{port}")
-    print(f"  POST /api/update → 触发全流程更新")
-    print(f"  GET  /api/status  → 查看更新状态")
-    print(f"  按 Ctrl+C 停止")
-    print(f"{'='*60}\n")
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        print("\n服务器已停止")
-        server.shutdown()
+def make_app():
+    return tornado.web.Application([
+        (r"/login", Login), (r"/api/(.*)", API),
+        (r"/", Dashboard, {"path": str(BASE), "default_filename": "dashboard.html"}),
+        (r"/(.*)", Dashboard, {"path": str(BASE)}),
+    ], cookie_secret=os.environ["COOKIE_SECRET"], template_path=str(BASE), xsrf_cookies=True,
+       xsrf_cookie_name="_xsrf_v2", xsrf_cookie_kwargs={"secure": True, "httponly": False, "samesite": "Lax"},
+       login_url="/login", debug=False)
 
 
 if __name__ == "__main__":
-    main()
+    app = make_app()
+    app.listen(int(os.environ.get("PORT", "4321")), address="127.0.0.1", xheaders=True)
+    tornado.ioloop.IOLoop.current().start()

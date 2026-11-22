@@ -1,5 +1,5 @@
 """
-宏观数据跟踪 — 分析引擎 v3
+指标监测 — 分析引擎 v3
 Dynamic indicator loading from config.yaml, auto-detect date/value columns,
 compute trend / momentum / volatility / correlation / composite indices / decomposition.
 """

@@ -1,0 +1,6 @@
+akshare
+numpy
+pandas
+PyYAML
+requests
+tornado
