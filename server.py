@@ -92,6 +92,11 @@ class Dashboard(tornado.web.StaticFileHandler):
             return
         return super().get(path, include_body=include_body)
 
+    def compute_etag(self):
+        if self.request.path in ("/", "/dashboard.html"):
+            return tornado.web.RequestHandler.compute_etag(self)
+        return super().compute_etag()
+
     def set_extra_headers(self, path):
         if path == "data/analysis_data.js":
             self.set_header("Cache-Control", "public, max-age=31536000, immutable")
