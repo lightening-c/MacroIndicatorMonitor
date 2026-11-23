@@ -24,6 +24,37 @@ except (OSError, ValueError):
     pass
 
 
+def sample_rows(rows, limit):
+    if not isinstance(rows, list) or len(rows) <= limit:
+        return rows if isinstance(rows, list) else []
+    if limit <= 1:
+        return rows[-1:]
+    last = len(rows) - 1
+    return [rows[round(index * last / (limit - 1))] for index in range(limit)]
+
+
+def miniapp_snapshot():
+    text = (DATA / "analysis_data.js").read_text(encoding="utf-8").strip()
+    prefix = "window.__ANALYSIS_DATA__ ="
+    start = text.find(prefix)
+    if start < 0:
+        raise ValueError("宏观快照格式不正确")
+    data = json.loads(text[start + len(prefix):].strip().removesuffix(";"))
+    for rows in (data.get("indicators") or {}).values():
+        for item in rows:
+            item["ts_data"] = sample_rows(item.get("ts_data", []), 45)
+    for item in (data.get("decomposition") or {}).values():
+        for key, points in item.items():
+            item[key] = sample_rows(points, 24) if isinstance(points, list) else points
+    for key, points in (data.get("composite_indices") or {}).items():
+        data["composite_indices"][key] = sample_rows(points, 60)
+    accounting = data.get("accounting") or {}
+    for key in ("production", "demand", "income", "gap"):
+        if isinstance(accounting.get(key), list):
+            accounting[key] = sample_rows(accounting[key], 120)
+    return data
+
+
 def update_job():
     steps = [("采集数据", "fetch_data.py"), ("分析引擎", "analyze.py"), ("数据自检", "smoke_test.py")]
     results = []
@@ -49,6 +80,15 @@ class API(tornado.web.RequestHandler):
     async def get(self, path=""):
         if path == "status":
             self.write({"ok": True, **UPDATE})
+        elif path == "miniapp/snapshot":
+            try:
+                data = await asyncio.to_thread(miniapp_snapshot)
+                self.set_header("Cache-Control", "public, max-age=60")
+                self.write(data)
+            except Exception as exc:
+                self.set_status(503)
+                self.write({"ok": False, "error": "mini-program snapshot unavailable"})
+                print(f"[MINIAPP] snapshot failed: {type(exc).__name__}: {exc}", flush=True)
         elif path == "news":
             self.write(await asyncio.to_thread(get_macro_news_snapshot))
         elif path == "research":
@@ -112,7 +152,7 @@ def make_app():
         (r"/api/(.*)", API),
         (r"/", Dashboard, {"path": str(BASE), "default_filename": "dashboard.html"}),
         (r"/(.*)", Dashboard, {"path": str(BASE)}),
-    ], debug=False)
+    ], debug=False, compress_response=True)
 
 
 def _refresh_feed_loop(refresh, interval):
