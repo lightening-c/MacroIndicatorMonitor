@@ -76,6 +76,9 @@ class API(tornado.web.RequestHandler):
 
 
 class Dashboard(tornado.web.StaticFileHandler):
+    def head(self, path=""):
+        return super().head(path or "dashboard.html")
+
     def get(self, path="dashboard.html", include_body=True):
         if not path:
             path = "dashboard.html"
