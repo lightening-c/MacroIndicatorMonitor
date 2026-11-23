@@ -107,11 +107,17 @@ def get_macro_reports_snapshot(force=False):
                     _CACHE.update(ts=time.time(), updated_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                                   items=items, error=None)
             except Exception as exc:
+                reason = type(exc).__name__
+                status_code = getattr(exc, "code", None)
+                if status_code is not None:
+                    reason += f" HTTP {status_code}"
+                elif isinstance(exc, ValueError) and str(exc) == "研报列表没有解析出宏观报告":
+                    reason = "页面结构解析未匹配"
                 with _LOCK:
                     if not _CACHE["items"]:
-                        _CACHE["error"] = f"研报源暂不可用：{type(exc).__name__}"
+                        _CACHE["error"] = f"研报抓取失败：{reason}"
                     else:
-                        _CACHE["error"] = "本轮抓取失败，继续显示上次成功结果"
+                        _CACHE["error"] = f"本轮抓取失败（{reason}），继续显示上次成功结果"
             with _LOCK:
                 saved = dict(_CACHE)
             save_feed_cache(_CACHE_FILE, saved)
