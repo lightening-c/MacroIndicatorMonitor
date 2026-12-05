@@ -154,6 +154,40 @@ def fetch_report_abstract(code, title=None):
 
 STATUS = {"running": False, "last_update": None, "last_result": None, "current_step": None}
 
+
+def sample_rows(rows, limit):
+    if not isinstance(rows, list) or len(rows) <= limit:
+        return rows if isinstance(rows, list) else []
+    if limit <= 1:
+        return rows[-1:]
+    last = len(rows) - 1
+    return [rows[round(index * last / (limit - 1))] for index in range(limit)]
+
+
+def miniapp_snapshot():
+    """Return the public dashboard fields with mobile-sized historical series."""
+    path = os.path.join(BASE_DIR, "data", "analysis_data.js")
+    with open(path, encoding="utf-8") as stream:
+        text = stream.read().strip()
+    prefix = "window.__ANALYSIS_DATA__ ="
+    start = text.find(prefix)
+    if start < 0:
+        raise ValueError("宏观快照格式不正确")
+    data = json.loads(text[start + len(prefix):].strip().removesuffix(";"))
+    for rows in (data.get("indicators") or {}).values():
+        for item in rows:
+            item["ts_data"] = sample_rows(item.get("ts_data", []), 45)
+    for item in (data.get("decomposition") or {}).values():
+        for key, points in item.items():
+            item[key] = sample_rows(points, 24) if isinstance(points, list) else points
+    for key, points in (data.get("composite_indices") or {}).items():
+        data["composite_indices"][key] = sample_rows(points, 60)
+    accounting = data.get("accounting") or {}
+    for key in ("production", "demand", "income", "gap"):
+        if isinstance(accounting.get(key), list):
+            accounting[key] = sample_rows(accounting[key], 120)
+    return data
+
 # ---------------------------------------------------------------------------
 # 外部文章抓取（内容摘要）
 # ---------------------------------------------------------------------------
@@ -684,6 +718,12 @@ class APIHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/status":
             self.send_json(200, {"ok": True, "running": STATUS["running"], "current_step": STATUS["current_step"], "last_update": STATUS["last_update"], "last_result": STATUS["last_result"]})
+        elif self.path == "/api/miniapp/snapshot":
+            try:
+                self.send_json(200, miniapp_snapshot())
+            except Exception as e:
+                print(f"[MINIAPP] 快照生成失败 {type(e).__name__}: {e}")
+                self.send_json(503, {"ok": False, "error": "mini-program snapshot unavailable"})
         elif self.path == "/api/manual-views":
             self.send_json(200, {"ok": True, "items": load_manual_views(),
                                  "dismissed": load_dismissed_views()})
@@ -802,7 +842,7 @@ def port_in_use(port):
 
 
 def main():
-    port = 4321
+    port = int(os.environ.get("PORT", "4321"))
     if port_in_use(port):
         print(f"\n[错误] 端口 {port} 已被占用，说明已有一个服务在运行。")
         print(f"       请直接使用 http://localhost:{port} ，")

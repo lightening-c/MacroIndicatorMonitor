@@ -6,7 +6,7 @@ window.__IND_VIEWS__ = {
     impact: "通胀低位打开货币宽松空间、利好债市；上行超预期则压制估值、利好上游周期与通胀受益资产。",
     watch: "下月 CPI 同比、核心 CPI、食品与非食品分项",
     views: [
-      { org: "申万宏源（赵伟）", date: "2026-11-10", stance: "一致",
+      { org: "申万研究（赵伟）", date: "2026-11-10", stance: "一致",
         view: "关注 PPI-CPI 剪刀差收敛，供给侧出清是主要线索。",
         note: "面板 CPI 0.7% 与 PPI 5.7%，剪刀差仍大，收敛尚未发生。",
         link: "https://stcn.com/article/detail/4333001.html" }
@@ -18,7 +18,7 @@ window.__IND_VIEWS__ = {
     impact: "剪刀差收窄领先权益市场与地产销售；扩大则说明流动性停留在金融体系，实体融资需求偏弱。",
     watch: "下月 M1、M2 同比与剪刀差方向；居民存款与理财搬家",
     views: [
-      { org: "中国银河宏观", date: "2026-11-13", stance: "部分一致",
+      { org: "中国银河研究", date: "2026-11-13", stance: "部分一致",
         view: "M1-M2 剪刀差由 -4.0% 收窄至 -2.7%；但 M1 回升主要靠低基数扰动，资金活化实质改善有限。",
         note: "与面板 -2.7pp 一致；面板按 3/6 月均线仍标恶化，方向与该判断一致。",
         link: "https://stock.stockstar.com/JC2026111300042872.shtml" }
@@ -30,7 +30,7 @@ window.__IND_VIEWS__ = {
     impact: "剪刀差扩大利好上游资源与周期品，挤压中下游制造与消费；收窄则相反。与库存周期、工业企业利润配合判断利润分配与通胀传导。",
     watch: "下月 PPI 与 CPI 同比、剪刀差方向；PPI 见顶往往对应剪刀差收敛",
     views: [
-      { org: "申万宏源（赵伟）", date: "2026-11-10", stance: "时点差",
+      { org: "申万研究（赵伟）", date: "2026-11-10", stance: "时点差",
         view: "供给侧关注 PPI-CPI 剪刀差收敛。",
         note: "面板剪刀差 5.0pp 且单月扩大 0.9pp，收敛尚未出现，属于预期与现实的时点差。",
         link: "https://stcn.com/article/detail/4333001.html" },
@@ -49,7 +49,7 @@ window.__IND_VIEWS__ = {
         view: "PPI 自 2025 年 7 月筑底向上，历史看领先库存低点 5-6 个月，提示补库临近。",
         note: "面板 PPI 5.7% 已明显回升，方向一致；但库存同比仍在上升，补库是否已发生待验证。",
         link: "https://dxpress.gelonghui.com/p/3630642" },
-      { org: "申万宏源（赵伟）", date: "2026-11-10", stance: "一致",
+      { org: "申万研究（赵伟）", date: "2026-11-10", stance: "一致",
         view: "供给侧关注 PPI-CPI 剪刀差收敛。",
         note: "面板剪刀差约 5pp，处于高位，收敛过程尚未出现。",
         link: "https://stcn.com/article/detail/4333001.html" }
@@ -60,7 +60,7 @@ window.__IND_VIEWS__ = {
     impact: "跌破 50 压制顺周期与周期股；回升至 50 上方通常领先工业增加值与利润改善。",
     watch: "下月制造业 PMI、新订单与新出口订单、原材料库存",
     views: [
-      { org: "中国银河宏观", date: "2026-10-31", stance: "一致",
+      { org: "中国银河研究", date: "2026-10-31", stance: "一致",
         view: "10 月制造业 PMI 49.3（前值 50.1），重回收缩区间，建筑业 48.0 是主要拖累。",
         note: "与面板 49.3 完全一致，面板已提示荣枯线下方。",
         link: "https://stock.stockstar.com/JC2026103100034428.shtml" },
@@ -75,7 +75,7 @@ window.__IND_VIEWS__ = {
     impact: "跌破 50 说明服务业与建筑业同步走弱，压制服务消费与基建链。",
     watch: "下月非制造业 PMI、建筑业与服务业分项、新订单",
     views: [
-      { org: "中国银河宏观", date: "2026-10-31", stance: "一致",
+      { org: "中国银河研究", date: "2026-10-31", stance: "一致",
         view: "非制造业 49.7（前值 50.2），建筑业 48.0 是主要拖累，服务业恰好落在 50.0。",
         note: "与面板 49.7 一致。",
         link: "https://stock.stockstar.com/JC2026103100034428.shtml" }
@@ -92,7 +92,7 @@ window.__IND_VIEWS__ = {
     impact: "M1 回升是股市与地产销售的前瞻信号；仅靠低基数回升则信号弱。",
     watch: "下月 M1 同比、M1−M2 剪刀差、M0 与居民存款",
     views: [
-      { org: "中国银河宏观", date: "2026-11-13", stance: "部分一致",
+      { org: "中国银河研究", date: "2026-11-13", stance: "部分一致",
         view: "M1 同比 4.4%（前值 3.2%）、M2 7.1%，剪刀差收窄至 -2.7%；但 M1 回升主要靠低基数扰动，资金活化实质改善有限。",
         note: "数值与面板一致；面板按 3/6 月均线仍标「恶化」，与该判断方向一致。",
         link: "https://stock.stockstar.com/JC2026111300042872.shtml" }
@@ -103,7 +103,7 @@ window.__IND_VIEWS__ = {
     impact: "M2 高增但 M1 弱，说明资金淤积在定期存款，宽货币未转化为宽信用。",
     watch: "下月 M2 同比、M1−M2 剪刀差",
     views: [
-      { org: "中国银河宏观", date: "2026-11-13", stance: "一致",
+      { org: "中国银河研究", date: "2026-11-13", stance: "一致",
         view: "M2 同比 7.1%（前值 7.2%），剪刀差由 -4.0% 收窄至 -2.7%。",
         note: "与面板一致。",
         link: "https://stock.stockstar.com/JC2026111300042872.shtml" }
@@ -114,7 +114,7 @@ window.__IND_VIEWS__ = {
     impact: "社融扩张领先实体 3-6 个月；政府债主导的社融对实体的拉动力弱于企业信贷。",
     watch: "下月新增社融、政府债券融资、企业中长期贷款同比多增",
     views: [
-      { org: "中国银河宏观", date: "2026-11-13", stance: "部分一致",
+      { org: "中国银河研究", date: "2026-11-13", stance: "部分一致",
         view: "社融存量 469.16 万亿、同比 7.2%；政府融资拐点基本确认，企业中长期贷款同比多增。",
         note: "面板仅有滚动 12 个月增量同比（-3.2%）且滞后约 7 个月，口径不同，不能直接对照。",
         link: "https://stock.stockstar.com/JC2026111300042872.shtml" }
@@ -161,7 +161,7 @@ window.__IND_VIEWS__ = {
     impact: "深度负增长拖累固投与上下游（建材、家电、地方财政）。",
     watch: "下月地产投资同比、新开工面积",
     views: [
-      { org: "中国银河宏观", date: "2026-10-31", stance: "一致",
+      { org: "中国银河研究", date: "2026-10-31", stance: "一致",
         view: "建筑业 48.0% 是 PMI 主要拖累，地产仍在调整、入冬施工转淡。",
         note: "与面板房地产开发投资 -20.6% 的深度收缩一致。",
         link: "https://stock.stockstar.com/JC2026103100034428.shtml" }

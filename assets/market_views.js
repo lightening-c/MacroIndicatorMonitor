@@ -1,10 +1,64 @@
 // 市场机构观点（人工整理，仅供对照参考）
 // stance: 一致 / 部分一致 / 分歧
 window.__MARKET_VIEWS__ = {
-  updated: "2026-11-14",
+  updated: "2026-11-22",
   items: [
     {
-      org: "中国银河宏观",
+      org: "国信证券",
+      date: "2026-11-22",
+      topic: "多资产周报：全球再紧缩下的下跌螺旋",
+      stance: "分歧",
+      view: "美国通胀与美联储鹰派表态推动市场重估紧缩风险，风险资产和大宗商品普遍回落；报告同时提示通胀扩散可能限制美联储对金融压力的快速回应。",
+      note: "补充海外利率、信用利差与大类资产视角；与本页国内月度周期指标口径不同，不直接作为美林或普林格信号。",
+      link: "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/search/rptid/848684465570/index.phtml"
+    },
+    {
+      org: "国信证券",
+      date: "2026-11-21",
+      topic: "宏观经济周报：供给端修复势头放缓",
+      stance: "部分一致",
+      view: "生产端修复放缓且行业分化，消费修复动能偏弱，地产成交与价格表现分化；财政力度边际增强，但资金转化为实际支出仍待提速。",
+      note: "与面板内需偏弱的信号方向相符；周度高频观察不替代月度指标。",
+      link: "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/lastest/rptid/848595919297/index.phtml"
+    },
+    {
+      org: "西南证券",
+      date: "2026-11-20",
+      topic: "宏观周报：APEC峰会凝聚区域合作共识，美联储深化AI经济影响研究",
+      stance: "部分一致",
+      view: "国内储能、6G及区域合作带来产业主题；海外消费仍有韧性而传统生产分化，美联储继续评估AI对生产率和金融稳定的影响。",
+      note: "提供产业与海外政策背景；结构性主题和周频数据不直接进入当前周期打分。",
+      link: "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/macro/rptid/848519659037/index.phtml"
+    },
+    {
+      org: "工银国际证券",
+      date: "2026-11-20",
+      topic: "2027年中国经济展望：御风而驰",
+      stance: "部分一致",
+      view: "报告预计 2027 年 GDP 增长约 4.5%，认为高技术制造与 AI 相关出口继续支撑增长，同时消费和投资有望逐步改善、为内需提供更多支撑。",
+      note: "属于前瞻预测，与页面基于已发布数据的周期定位存在时间差；报告也强调新旧动能传导仍需观察。",
+      link: "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/macro/rptid/848508074057/index.phtml"
+    },
+    {
+      org: "国新证券",
+      date: "2026-11-19",
+      topic: "宏观周报",
+      stance: "部分一致",
+      view: "11 月中旬高频数据反映钢铁、建材和焦化景气小幅走弱，农产品批发价格低于 10 月均值，银行间短期资金利率有所上行。",
+      note: "作为周度高频补充，提示生产景气和短期资金价格变化；这些周频指标不直接替代面板中的月度周期信号。",
+      link: "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/macro/rptid/848417543308/index.phtml"
+    },
+    {
+      org: "中国银河证券",
+      date: "2026-11-15",
+      topic: "宏观周报：内需修复偏缓，海外加息预期升温",
+      stance: "部分一致",
+      view: "消费和居民信贷需求仍偏弱，企业中长期贷款同比多增；美国通胀与偏鹰表态推高加息预期，美债收益率上行，外部利率扰动值得关注。",
+      note: "内需偏弱与面板中的需求信号方向相符；居民信贷及海外利率判断不属于当前面板的直接计分项。",
+      link: "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/macro/rptid/848080320241/index.phtml"
+    },
+    {
+      org: "中国银河研究",
       date: "2026-11-13",
       topic: "10月金融数据",
       stance: "部分一致",
@@ -13,7 +67,7 @@ window.__MARKET_VIEWS__ = {
       link: "https://stock.stockstar.com/JC2026111300042872.shtml"
     },
     {
-      org: "中国银河宏观",
+      org: "中国银河研究",
       date: "2026-10-31",
       topic: "10月PMI",
       stance: "一致",
@@ -60,7 +114,7 @@ window.__MARKET_VIEWS__ = {
     {
       org: "南华期货",
       date: "2025-12（年度展望）",
-      topic: "2026年宏观展望",
+      topic: "2026年经济与市场展望",
       stance: "部分一致",
       view: "经济处于「衰退→复苏」过渡阶段，2026 年呈 K 型分化 + 温和复苏，建议超配股票（科技、有色）；节奏上先复苏后分化。",
       note: "面板阈值法当前为「衰退期」（X -0.31、Y -0.48），按市场 z 分数口径为「滞胀期」；南华判断复苏，与面板存在时点差，分歧主要来自增长坐标构造。",
@@ -87,7 +141,7 @@ window.__MARKET_VIEWS__ = {
     {
       org: "中信证券（明明）",
       date: "2026-11-12",
-      topic: "2027年宏观展望",
+      topic: "2027年经济与市场展望",
       stance: "部分一致",
       view: "2027 年中国经济「波动中复苏」，实际 GDP 增速约 4.5%，财政温和扩张，降准降息空间仍在，人民币温和升值。",
       note: "面板当前为「衰退期」（增长 X -0.31），与「波动中复苏」的预期存在时点差；周期阶段显示「震荡期」，仍处过渡。",
@@ -105,23 +159,23 @@ window.__MARKET_VIEWS__ = {
     {
       org: "华泰证券（易峘）",
       date: "2026-11-12",
-      topic: "2027年宏观展望",
+      topic: "2027年经济与市场展望",
       stance: "一致",
       view: "增长的三大支撑是新经济、AI 相关资本开支和外需韧性；预测 2026 年实际/名义 GDP 增 4.6%/5.8%，2027 年增 4.5%/5.2%，美元计价出口有望保持两位数增长。",
       note: "「外需韧性」与面板出口 35.2% 的高增一致；名义增速预测隐含平减指数转正，与面板 PPI 5.7% 方向一致。",
       link: "https://stcn.com/article/detail/4333001.html"
     },
     {
-      org: "申万宏源（赵伟）",
+      org: "申万研究（赵伟）",
       date: "2026-11-10",
-      topic: "2027年宏观展望",
+      topic: "2027年经济与市场展望",
       stance: "部分一致",
       view: "传统行业加速出清，供给侧关注 PPI-CPI 剪刀差收敛、地产投融资边际改善、技术自主创新；内需政策兼顾实物与服务消费。",
       note: "面板 PPI 5.7% 与 CPI 0.7% 剪刀差较大，处于收敛过程中的高位；地产投资 -20.6% 仍在深度收缩。",
       link: "https://stcn.com/article/detail/4333001.html"
     },
     {
-      org: "申万宏源（傅静涛）",
+      org: "申万研究（傅静涛）",
       date: "2026-11-12",
       topic: "2027年A股策略",
       stance: "部分一致",

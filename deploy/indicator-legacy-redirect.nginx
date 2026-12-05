@@ -1,0 +1,29 @@
+server {
+    listen 80;
+    listen [::]:80;
+    server_name indicator.shuliquant.com;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/acme;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 301 https://indicator.macro.shuliquant.com$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name indicator.shuliquant.com;
+
+    ssl_certificate /etc/letsencrypt/live/indicator.shuliquant.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/indicator.shuliquant.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location / {
+        return 301 https://indicator.macro.shuliquant.com$request_uri;
+    }
+}

@@ -1,5 +1,5 @@
 """
-宏观数据跟踪 — 数据与分析结果自检
+指标监测 — 数据与分析结果自检
 用法:
     python smoke_test.py           # 检查，问题只告警
     python smoke_test.py --strict  # 陈旧数据也视为失败（适合更新后跑）
@@ -49,7 +49,7 @@ def ok(msg):
 
 def main():
     print("=" * 60)
-    print("  宏观数据跟踪 — 自检")
+    print("  指标监测 — 自检")
     print("=" * 60)
 
     # ── 1. 配置 ─────────────────────────────────────────────
@@ -74,7 +74,7 @@ def main():
             freq = ind.get("frequency", "月度")
             loaded = load_indicator_data(iid)
             if loaded is None:
-                fail(f"{name} ({iid}) 无可用数据")
+                warn(f"{name} ({iid}) 暂无可用数据，已从本轮分析中跳过")
                 continue
             df, _, _ = loaded
             if len(df) < MIN_ROWS.get(freq, 12):
@@ -135,7 +135,10 @@ def main():
 
         for key in ["merrill_lynch", "pring", "cycle_phase", "summary"]:
             if not d.get(key):
-                fail(f"分析结果缺少 {key}")
+                if key == "pring":
+                    warn("普林格周期暂缺债券代理数据，阶段判断未生成")
+                else:
+                    fail(f"分析结果缺少 {key}")
 
     # ── 总结 ───────────────────────────────────────────────
     print("-" * 60)

@@ -1,5 +1,5 @@
 """
-宏观数据跟踪 — 页面数据注入器
+指标监测 — 页面数据注入器
 将 analysis_result.json 注入到 dashboard.html 和 cycle_report.html 的占位符
 """
 import os, json, re

@@ -1,0 +1,25 @@
+[Unit]
+Description=Macro Indicator Monitor web application
+After=network.target
+
+[Service]
+Type=simple
+User=macroapp
+Group=macroapp
+WorkingDirectory=/root/macro-indicator-monitor
+Environment=PORT=4321
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /root/macro-indicator-monitor/server.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+UMask=027
+ReadWritePaths=/root/macro-indicator-monitor/data
+
+[Install]
+WantedBy=multi-user.target
