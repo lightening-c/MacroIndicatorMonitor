@@ -888,7 +888,7 @@ def main():
         print(f"       或先关闭那个窗口再启动本服务。\n")
         sys.exit(1)
     try:
-        server = SingleInstanceHTTPServer(("0.0.0.0", port), APIHandler)
+        server = SingleInstanceHTTPServer(("127.0.0.1", port), APIHandler)
     except OSError:
         print(f"\n[错误] 无法绑定端口 {port}，可能已被其他程序占用。\n")
         sys.exit(1)
