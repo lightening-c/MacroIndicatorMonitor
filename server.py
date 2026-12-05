@@ -870,7 +870,7 @@ class APIHandler(http.server.SimpleHTTPRequestHandler):
 
 
 class SingleInstanceHTTPServer(http.server.ThreadingHTTPServer):
-    allow_reuse_address = False
+    allow_reuse_address = True
     daemon_threads = True
 
 
