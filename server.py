@@ -798,9 +798,55 @@ class APIHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_json(500, {"ok": False, "message": str(e)})
         elif self.path == "/":
             self.path = "/dashboard.html"
-            super().do_GET()
+            self._serve_file(None)
         else:
-            super().do_GET()
+            self._serve_file(None)
+
+    def do_HEAD(self):
+        if self.path == "/":
+            self.path = "/dashboard.html"
+        self._serve_file(None)
+
+    def _serve_file(self, mime):
+        """Serve static files with ETag/304 so repeat visits stay fast."""
+        file_path = self.translate_path(self.path)
+        if not os.path.isfile(file_path):
+            self.send_error(404, "Not Found")
+            return
+        st = os.stat(file_path)
+        etag = f'"{st.st_mtime_ns}-{st.st_size}"'
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.end_headers()
+            return
+        try:
+            with open(file_path, "rb") as f:
+                body = f.read()
+            self.send_response(200)
+            if mime:
+                self.send_header("Content-Type", mime)
+            elif file_path.endswith(".json"):
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+            elif file_path.endswith(".js"):
+                self.send_header("Content-Type", "application/javascript; charset=utf-8")
+            elif file_path.endswith(".css"):
+                self.send_header("Content-Type", "text/css; charset=utf-8")
+            elif file_path.endswith(".html"):
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("ETag", etag)
+            self.send_header("Last-Modified", self.date_time_string(st.st_mtime))
+            if "/assets/echarts" in file_path:
+                self.send_header("Cache-Control", "public, max-age=604800")
+            else:
+                self.send_header("Cache-Control", "public, max-age=0, must-revalidate")
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+        except Exception as e:
+            self.send_error(500, str(e))
 
     def send_json(self, code, data):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -820,14 +866,6 @@ class APIHandler(http.server.SimpleHTTPRequestHandler):
 
     def log_message(self, format, *args):
         print(f"[{datetime.now().strftime('%H:%M:%S')}] {args[0]}")
-
-    def end_headers(self):
-        # 静态资源短缓存、页面不缓存，避免浏览器拿旧 HTML/JS
-        if self.path.startswith("/assets/echarts"):
-            self.send_header("Cache-Control", "public, max-age=604800")
-        elif not self.path.startswith("/api/"):
-            self.send_header("Cache-Control", "no-cache")
-        super().end_headers()
 
 
 class SingleInstanceHTTPServer(http.server.ThreadingHTTPServer):
