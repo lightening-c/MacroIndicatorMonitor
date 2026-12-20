@@ -305,7 +305,10 @@ def create_fetch_function(indicator):
 
         def _fetch():
             try:
-                df = ak.macro_china_shibor_all()
+                if hasattr(ak, "macro_china_shibor"):
+                    df = ak.macro_china_shibor()
+                else:
+                    df = ak.macro_china_shibor_all()
                 if df is None or df.empty:
                     print(f"  [WARN] Shibor 返回空数据")
                     return None
@@ -597,6 +600,8 @@ def create_fetch_function(indicator):
                 try:
                     existing = pd.read_csv(existing_path, encoding="utf-8-sig")
                     if "日期" in existing.columns and not existing.empty:
+                        existing["日期"] = pd.to_datetime(existing["日期"], errors="coerce").dt.strftime("%Y-%m-%d")
+                        existing = existing.dropna(subset=["日期"])
                         last_date = pd.to_datetime(existing["日期"], errors="coerce").max()
                         if pd.notna(last_date):
                             start = max(end - timedelta(days=350), last_date.date() - timedelta(days=7))
@@ -614,6 +619,7 @@ def create_fetch_function(indicator):
                     if df is not None and not df.empty and {"曲线名称", "日期", "10年"}.issubset(df.columns):
                         gov = df[df["曲线名称"].astype(str).eq("中债国债收益率曲线")][["日期", "10年"]].copy()
                         gov.columns = ["日期", "10年国债收益率"]
+                        gov["日期"] = pd.to_datetime(gov["日期"], errors="coerce").dt.strftime("%Y-%m-%d")
                         gov["10年国债收益率"] = pd.to_numeric(gov["10年国债收益率"], errors="coerce")
                         frames.append(gov.dropna())
                     else:
@@ -631,6 +637,7 @@ def create_fetch_function(indicator):
                     if date_col and value_col:
                         fallback = df[[date_col, value_col]].copy()
                         fallback.columns = ["日期", "10年国债收益率"]
+                        fallback["日期"] = pd.to_datetime(fallback["日期"], errors="coerce").dt.strftime("%Y-%m-%d")
                         frames.append(fallback.dropna())
                 except Exception as e:
                     print(f"  [WARN] 备用国债收益率源也不可用: {e}")
@@ -657,6 +664,8 @@ def create_fetch_function(indicator):
                     return None
                 out = df[["日期", col]].dropna().copy()
                 out.columns = ["日期", "10年国债收益率"]
+                out["日期"] = pd.to_datetime(out["日期"], errors="coerce").dt.strftime("%Y-%m-%d")
+                out = out.dropna(subset=["日期"])
                 print(f"  [INFO] 获取10年国债收益率共 {len(out)} 条数据")
                 return out
             except Exception as e:
@@ -759,7 +768,10 @@ def create_fetch_function(indicator):
 
         def _fetch():
             try:
-                df = ak.macro_china_money_supply()
+                if hasattr(ak, "macro_china_money_supply"):
+                    df = ak.macro_china_money_supply()
+                else:
+                    df = ak.macro_china_money_supply_em()
                 m1 = pd.to_numeric(df["货币(M1)-同比增长"], errors="coerce")
                 m2 = pd.to_numeric(df["货币和准货币(M2)-同比增长"], errors="coerce")
                 if ind_id == "m2_growth":
