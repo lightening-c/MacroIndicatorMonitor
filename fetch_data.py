@@ -300,46 +300,83 @@ def create_fetch_function(indicator):
             return None
         return _fetch
 
-    # ── 模式 2：Shibor ────────────────────────────────────────
+    # ── 模式 2：Shibor（金十 + 东财合并，任一源停更时用另一个补齐）──
     if func_name == "macro_china_shibor":
 
+        def _em_shibor():
+            url = "https://datacenter-web.eastmoney.com/api/data/v1/get"
+            params = {
+                "reportName": "RPT_IMP_INTRESTRATEN",
+                "columns": "REPORT_DATE,IR_RATE",
+                "filter": '(MARKET_CODE="001")(CURRENCY_CODE="CNY")(INDICATOR_ID="001")',
+                "pageNumber": "1",
+                "pageSize": "500",
+                "sortTypes": "-1",
+                "sortColumns": "REPORT_DATE",
+                "source": "WEB",
+                "client": "WEB",
+            }
+            r = requests.get(url, params=params, headers={"User-Agent": "Mozilla/5.0"}, timeout=20)
+            res = r.json().get("result") or {}
+            pages = int(res.get("pages") or 1)
+            rows = list(res.get("data") or [])
+            for p in range(2, pages + 1):
+                rp = requests.get(url, params=dict(params, pageNumber=str(p)),
+                                  headers={"User-Agent": "Mozilla/5.0"}, timeout=20)
+                rows.extend((rp.json().get("result") or {}).get("data") or [])
+            if not rows:
+                return None
+            em = pd.DataFrame(rows)[["REPORT_DATE", "IR_RATE"]].copy()
+            em.columns = ["日期", "隔夜Shibor"]
+            em["日期"] = pd.to_datetime(em["日期"], errors="coerce").dt.strftime("%Y-%m-%d")
+            em["隔夜Shibor"] = pd.to_numeric(em["隔夜Shibor"], errors="coerce")
+            return em.dropna().drop_duplicates("日期", keep="last").sort_values("日期")
+
         def _fetch():
+            primary = None
             try:
-                if hasattr(ak, "macro_china_shibor"):
-                    df = ak.macro_china_shibor()
-                else:
-                    df = ak.macro_china_shibor_all()
-                if df is None or df.empty:
-                    print(f"  [WARN] Shibor 返回空数据")
-                    return None
-                date_col_name = "日期"
-                val_col_name = "O/N-定价"
-                # 尝试精确匹配
-                if date_col_name in df.columns and val_col_name in df.columns:
-                    result = df[[date_col_name, val_col_name]].copy()
-                    result.columns = ["日期", "隔夜Shibor"]
-                    print(f"  [INFO] 获取 Shibor 共 {len(result)} 条数据")
-                    return result
-                # 模糊匹配 O/N 列
-                on_col = None
-                for col in df.columns:
-                    col_s = str(col)
-                    if "ON" in col_s.upper() or "O/N" in col_s or "隔夜" in col_s or "定价" in col_s:
-                        on_col = col
-                        break
-                if on_col:
-                    # 日期列可能是第一列或叫"日期"
-                    d_col = "日期" if "日期" in df.columns else df.columns[0]
-                    result = df[[d_col, on_col]].copy()
-                    result.columns = ["日期", "隔夜Shibor"]
-                    print(f"  [INFO] 获取 Shibor 共 {len(result)} 条数据（模糊匹配 ON 列）")
-                    return result
-                print(f"  [WARN] Shibor 未找到 ON 列，返回全部列: {list(df.columns)}")
-                return df
+                df = ak.macro_china_shibor() if hasattr(ak, "macro_china_shibor") else ak.macro_china_shibor_all()
+                if df is not None and not df.empty:
+                    date_col_name = "日期"
+                    val_col_name = "O/N-定价"
+                    if date_col_name in df.columns and val_col_name in df.columns:
+                        primary = df[[date_col_name, val_col_name]].copy()
+                        primary.columns = ["日期", "隔夜Shibor"]
+                    else:
+                        on_col = None
+                        for col in df.columns:
+                            col_s = str(col)
+                            if "ON" in col_s.upper() or "O/N" in col_s or "隔夜" in col_s or "定价" in col_s:
+                                on_col = col
+                                break
+                        if on_col:
+                            d_col = "日期" if "日期" in df.columns else df.columns[0]
+                            primary = df[[d_col, on_col]].copy()
+                            primary.columns = ["日期", "隔夜Shibor"]
             except Exception as e:
-                print(f"  [ERR] Shibor 获取失败: {e}")
-                traceback.print_exc()
-            return None
+                print(f"  [WARN] 金十 Shibor 源失败: {e}")
+
+            em = None
+            try:
+                em = _em_shibor()
+            except Exception as e:
+                print(f"  [WARN] 东财 Shibor 备用源失败: {e}")
+
+            if primary is None and em is None:
+                print("  [ERR] Shibor 获取失败（金十与东财均无数据）")
+                return None
+            if primary is None:
+                out = em
+            elif em is None or em.empty:
+                out = primary
+            else:
+                merged = pd.concat([primary, em], ignore_index=True)
+                merged["日期"] = pd.to_datetime(merged["日期"], errors="coerce").dt.strftime("%Y-%m-%d")
+                merged["隔夜Shibor"] = pd.to_numeric(merged["隔夜Shibor"], errors="coerce")
+                out = merged.dropna().drop_duplicates(subset=["日期"], keep="last")
+            out = out.dropna().sort_values("日期")
+            print(f"  [INFO] 获取 Shibor 共 {len(out)} 条数据（至 {out['日期'].iloc[-1]}）")
+            return out
         return _fetch
 
     # ── 模式 3：RMB 中间价（含 fx_gold 回退）─────────────────
@@ -674,35 +711,102 @@ def create_fetch_function(indicator):
             return None
         return _fetch
 
-    # ── 模式 12：社融滚动12个月增量同比 ──────────────────────
+    # ── 模式 12：社融滚动12个月增量同比（商务部历史 + 央行统计表最新）──
     if func_name == "macro_china_social_financing":
 
         def _fetch():
+            parts = []
             try:
                 df = ak.macro_china_social_financing()
-                if df is None or df.empty:
-                    print(f"  [WARN] 社融数据返回空")
-                    return None
-                ym = df["月份"].astype(str).str.replace(r"\D", "", regex=True).str.zfill(6)
-                d = pd.DataFrame({
-                    "year": pd.to_numeric(ym.str[:4], errors="coerce"),
-                    "month": pd.to_numeric(ym.str[4:6], errors="coerce"),
-                    "inc": pd.to_numeric(df["社会融资规模增量"], errors="coerce"),
-                }).dropna(subset=["year", "month", "inc"]).sort_values(["year", "month"])
-                d["roll12"] = d["inc"].rolling(12, min_periods=12).sum()
-                d["yoy"] = (d["roll12"] / d["roll12"].shift(12) - 1) * 100
-                m = d.dropna(subset=["yoy"]).reset_index(drop=True)
-                out = pd.DataFrame({
-                    "日期": m["year"].astype(int).astype(str) + "-"
-                            + m["month"].astype(int).astype(str).str.zfill(2) + "-01",
-                    "社融滚动增量同比": m["yoy"].round(2),
-                })
-                print(f"  [INFO] 社融滚动增量同比共 {len(out)} 条（{out.iloc[0,0]} ~ {out.iloc[-1,0]}）")
-                return out
+                if df is not None and not df.empty:
+                    d0 = pd.DataFrame({
+                        "月份": df["月份"].astype(str),
+                        "inc": pd.to_numeric(df["社会融资规模增量"], errors="coerce"),
+                    }).dropna()
+                    if not d0.empty:
+                        parts.append(d0)
+                        print(f"  [INFO] 商务部社融数据 {len(d0)} 条（至 {d0['月份'].iloc[-1]}）")
             except Exception as e:
-                print(f"  [ERR] 社融数据获取失败: {e}")
-                traceback.print_exc()
-            return None
+                print(f"  [WARN] 商务部社融源失败: {e}")
+
+            # 人民银行《社会融资规模增量统计表》（当年各月，含最新月份）
+            try:
+                hdr = {"User-Agent": "Mozilla/5.0"}
+                cur_year = datetime.now().year
+                for y in (cur_year, cur_year - 1):
+                    try:
+                        idx_url = f"https://www.pbc.gov.cn/diaochatongjisi/116219/116319/{y}ntjsj/shrzgm/index.html"
+                        r = requests.get(idx_url, headers=hdr, timeout=20)
+                        html_idx = r.content.decode("utf-8", "ignore")
+                        pos = html_idx.find("社会融资规模增量统计表")
+                        if pos < 0:
+                            continue
+                        mm = re.search(r'href="([^"]+\.htm)"', html_idx[pos:pos + 2000])
+                        if not mm:
+                            continue
+                        link = mm.group(1)
+                        tab_url = link if link.startswith("http") else "https://www.pbc.gov.cn" + link
+                        rt = requests.get(tab_url, headers=hdr, timeout=20)
+                        html_tab = rt.content.decode("gb18030", "ignore")
+                        rows = []
+                        for tr in re.findall(r"<tr.*?</tr>", html_tab, re.S):
+                            cells = [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", c)).replace("&nbsp;", " ").strip()
+                                     for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", tr, re.S)]
+                            if cells and re.match(r"20\d{2}\.\d{2}$", cells[0] or "") and len(cells) > 1:
+                                v = pd.to_numeric(cells[1].replace(",", ""), errors="coerce")
+                                if pd.notna(v):
+                                    rows.append({"月份": cells[0].replace(".", ""), "inc": float(v)})
+                        if rows:
+                            d1 = pd.DataFrame(rows)
+                            parts.append(d1)
+                            print(f"  [INFO] 人民银行社融增量统计表 {len(d1)} 条（至 {d1['月份'].iloc[-1]}）")
+                            break
+                    except Exception as e_y:
+                        print(f"  [WARN] 人民银行 {y} 年社融页失败: {e_y}")
+            except Exception as e:
+                print(f"  [WARN] 人民银行社融补充失败: {e}")
+
+            cache_path = os.path.join(DATA_DIR, "tsf_increment_cache.csv")
+            if not parts and os.path.isfile(cache_path):
+                try:
+                    c = pd.read_csv(cache_path, dtype={"月份": str})
+                    if not c.empty:
+                        parts.append(c)
+                        print(f"  [WARN] 社融源均失败，沿用本地缓存 {len(c)} 条")
+                except Exception as e:
+                    print(f"  [WARN] 社融缓存读取失败: {e}")
+
+            if not parts:
+                print("  [ERR] 社融数据获取失败（商务部/人民银行/缓存均不可用）")
+                return None
+
+            raw = pd.concat(parts, ignore_index=True)
+            raw["月份"] = raw["月份"].astype(str).str.replace(r"\D", "", regex=True).str.zfill(6)
+            raw["inc"] = pd.to_numeric(raw["inc"], errors="coerce")
+            raw = raw.dropna().drop_duplicates(subset=["月份"], keep="last").sort_values("月份")
+            try:
+                raw.to_csv(cache_path, index=False, encoding="utf-8-sig")
+            except Exception as e:
+                print(f"  [WARN] 社融月度增量缓存写入失败: {e}")
+
+            d = pd.DataFrame({
+                "year": pd.to_numeric(raw["月份"].str[:4], errors="coerce"),
+                "month": pd.to_numeric(raw["月份"].str[4:6], errors="coerce"),
+                "inc": raw["inc"].values,
+            }).dropna(subset=["year", "month", "inc"]).sort_values(["year", "month"])
+            d["roll12"] = d["inc"].rolling(12, min_periods=12).sum()
+            d["yoy"] = (d["roll12"] / d["roll12"].shift(12) - 1) * 100
+            m = d.dropna(subset=["yoy"]).reset_index(drop=True)
+            if m.empty:
+                print("  [WARN] 社融滚动同比计算后为空")
+                return None
+            out = pd.DataFrame({
+                "日期": m["year"].astype(int).astype(str) + "-"
+                        + m["month"].astype(int).astype(str).str.zfill(2) + "-01",
+                "社融滚动增量同比": m["yoy"].round(2),
+            })
+            print(f"  [INFO] 社融滚动增量同比共 {len(out)} 条（{out.iloc[0,0]} ~ {out.iloc[-1,0]}）")
+            return out
         return _fetch
 
     # ── 模式 13：70城房价（按城市取均值）─────────────────────
