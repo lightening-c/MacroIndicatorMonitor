@@ -10,8 +10,14 @@ import json
 import re
 import socket
 import threading
+import time
 import urllib.request
 from datetime import datetime
+
+# VPS 系统时区为 UTC；统一按中国市场时区调度与记录时间
+if hasattr(time, "tzset"):
+    os.environ["TZ"] = "Asia/Shanghai"
+    time.tzset()
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PYTHON = sys.executable
@@ -495,16 +501,16 @@ def run_update():
     STATUS["running"] = True
     try:
         steps = [
-            ("采集数据", "fetch_data.py"),
-            ("分析引擎", "analyze.py"),
-            ("数据自检", "smoke_test.py"),
+            ("采集数据", "fetch_data.py", 1800),
+            ("分析引擎", "analyze.py", 600),
+            ("数据自检", "smoke_test.py", 300),
         ]
         results = []
-        for i, (name, script) in enumerate(steps):
+        for i, (name, script, timeout) in enumerate(steps):
             STATUS["current_step"] = f"{i+1}/{len(steps)} {name}"
             result = subprocess.run(
                 [PYTHON, os.path.join(BASE_DIR, script)],
-                capture_output=True, text=True, cwd=BASE_DIR, timeout=300
+                capture_output=True, text=True, cwd=BASE_DIR, timeout=timeout
             )
             ok = result.returncode == 0
             results.append({"step": name, "ok": ok, "output": result.stdout[-500:] if ok else result.stderr[-500:]})
