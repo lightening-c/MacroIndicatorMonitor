@@ -135,6 +135,48 @@ def load_config():
         return yaml.safe_load(f)
 
 
+def _fetch_mof_fiscal_expenditure():
+    """财政部《XX年1-N月财政收支情况》→ 一般公共预算支出累计同比（%）。"""
+    try:
+        hdr = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+        idx = requests.get("https://gks.mof.gov.cn/tongjishuju/", headers=hdr, timeout=20)
+        html = idx.content.decode("utf-8", "ignore")
+        links = re.findall(r'href="([^"]+\.htm)"[^>]*>([^<]*财政收支情况[^<]*)</a>', html)
+        for href, title in links[:3]:
+            url = href if href.startswith("http") else "https://gks.mof.gov.cn/tongjishuju/" + href.lstrip("./")
+            try:
+                r = requests.get(url, headers=hdr, timeout=20)
+                if r.status_code != 200:
+                    continue
+                t = r.content.decode("utf-8", "ignore")
+                t = re.sub(r"<script.*?</script>", "", t, flags=re.S)
+                t = re.sub(r"<style.*?</style>", "", t, flags=re.S)
+                t = re.sub(r"<[^>]+>", " ", t).replace("&nbsp;", " ")
+                t = re.sub(r"\s+", " ", t)
+                m = re.search(
+                    r"1\s*[-－—]\s*(\d{1,2})\s*月[^。]{0,60}?全国一般公共预算支出\s*[\d,]+\s*亿元"
+                    r"[^。]{0,10}?同比\s*(增长|下降|零增长)\s*([\d\.]+)?",
+                    t,
+                )
+                if not m:
+                    continue
+                month = int(m.group(1))
+                sign = -1.0 if m.group(2) == "下降" else 1.0
+                val = float(m.group(3)) if m.group(3) else 0.0
+                ym = re.match(r"(\d{4})年", title)
+                if ym:
+                    year = int(ym.group(1))
+                else:
+                    ym2 = re.search(r"/(\d{4})\d{2}/t\d+", url)
+                    year = int(ym2.group(1)) if ym2 else datetime.now().year
+                return {"日期": f"{year}-{month:02d}-01", "财政支出增速": round(sign * val, 2)}
+            except Exception:
+                continue
+    except Exception as e:
+        print(f"  [WARN] 财政部财政支出页读取失败: {e}")
+    return None
+
+
 def _last_date_str(path):
     """读取已有 CSV 最后一行的首列（日期），用于端点回退判断"""
     try:
@@ -859,6 +901,16 @@ def create_fetch_function(indicator):
                     return None
                 out = pd.DataFrame(pts, columns=["日期", ind_name])
                 out = out.sort_values("日期").drop_duplicates("日期", keep="last")
+                if ind_id == "fiscal_expenditure":
+                    mof = _fetch_mof_fiscal_expenditure()
+                    if mof:
+                        nbs_last = str(out["日期"].max()) if not out.empty else ""
+                        if mof["日期"] > nbs_last:
+                            out = pd.concat([out, pd.DataFrame([mof])], ignore_index=True)
+                            out = out.sort_values("日期").drop_duplicates("日期", keep="last")
+                            print(f"  [INFO] 财政部补充 {mof['日期']} 财政支出增速 {mof[ind_name]}%")
+                        else:
+                            print(f"  [INFO] 财政部最新 {mof['日期']} 不晚于 NBS，无需补充")
                 print(f"  [INFO] 获取 {ind_name} 共 {len(out)} 条（{out.iloc[0,0]} ~ {out.iloc[-1,0]}）")
                 return out
             except Exception as e:

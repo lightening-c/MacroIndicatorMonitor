@@ -1137,11 +1137,11 @@ def run_analysis():
                 stale_limit = 10
             elif "季度" in freq:
                 ma_s, ma_l = ma_windows.get("quarterly", [2, 4])
-                stale_limit = 150
+                stale_limit = 210
             else:
                 ma_s, ma_l = ma_windows.get("monthly", [chart_cfg.get("ma_short", 3),
                                                         chart_cfg.get("ma_long", 6)])
-                stale_limit = 75
+                stale_limit = 100
             trend = compute_trend(values, ma_s, ma_l)
 
             # --- 数据时效 ---
@@ -1358,9 +1358,10 @@ def run_analysis():
         return f"{freq}数据发布滞后，上游尚未公布下一期"
 
     stale_items = []
+    DISCONTINUED_IDS = {"real_estate_dev"}   # 国家统计局自 2026 年起停止发布国房景气指数
     for cat in ["leading", "coincident", "lagging"]:
         for e in results["indicators"].get(cat, []):
-            if e.get("stale"):
+            if e.get("stale") and e["id"] not in DISCONTINUED_IDS:
                 stale_items.append({"id": e["id"], "name": e["name"], "category": cat,
                                     "freq": e.get("frequency", ""),
                                     "latest_date": e["latest_date"],
