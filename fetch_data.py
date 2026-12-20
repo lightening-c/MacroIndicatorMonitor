@@ -137,41 +137,53 @@ def load_config():
 
 def _fetch_mof_fiscal_expenditure():
     """财政部《XX年1-N月财政收支情况》→ 一般公共预算支出累计同比（%）。"""
+    hdr = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+
+    def _get(url):
+        for _ in range(3):
+            try:
+                r = requests.get(url, headers=hdr, timeout=20)
+                if r.status_code == 200 and len(r.content) > 2000:
+                    return r
+            except Exception:
+                pass
+            time.sleep(1.5)
+        return None
+
     try:
-        hdr = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-        idx = requests.get("https://gks.mof.gov.cn/tongjishuju/", headers=hdr, timeout=20)
+        idx = _get("https://gks.mof.gov.cn/tongjishuju/")
+        if idx is None:
+            print("  [WARN] 财政部统计页多次请求失败")
+            return None
         html = idx.content.decode("utf-8", "ignore")
         links = re.findall(r'href="([^"]+\.htm)"[^>]*>([^<]*财政收支情况[^<]*)</a>', html)
         for href, title in links[:3]:
             url = href if href.startswith("http") else "https://gks.mof.gov.cn/tongjishuju/" + href.lstrip("./")
-            try:
-                r = requests.get(url, headers=hdr, timeout=20)
-                if r.status_code != 200:
-                    continue
-                t = r.content.decode("utf-8", "ignore")
-                t = re.sub(r"<script.*?</script>", "", t, flags=re.S)
-                t = re.sub(r"<style.*?</style>", "", t, flags=re.S)
-                t = re.sub(r"<[^>]+>", " ", t).replace("&nbsp;", " ")
-                t = re.sub(r"\s+", " ", t)
-                m = re.search(
-                    r"1\s*[-－—]\s*(\d{1,2})\s*月[^。]{0,60}?全国一般公共预算支出\s*[\d,]+\s*亿元"
-                    r"[^。]{0,10}?同比\s*(增长|下降|零增长)\s*([\d\.]+)?",
-                    t,
-                )
-                if not m:
-                    continue
-                month = int(m.group(1))
-                sign = -1.0 if m.group(2) == "下降" else 1.0
-                val = float(m.group(3)) if m.group(3) else 0.0
-                ym = re.match(r"(\d{4})年", title)
-                if ym:
-                    year = int(ym.group(1))
-                else:
-                    ym2 = re.search(r"/(\d{4})\d{2}/t\d+", url)
-                    year = int(ym2.group(1)) if ym2 else datetime.now().year
-                return {"日期": f"{year}-{month:02d}-01", "财政支出增速": round(sign * val, 2)}
-            except Exception:
+            r = _get(url)
+            if r is None:
                 continue
+            t = r.content.decode("utf-8", "ignore")
+            t = re.sub(r"<script.*?</script>", "", t, flags=re.S)
+            t = re.sub(r"<style.*?</style>", "", t, flags=re.S)
+            t = re.sub(r"<[^>]+>", " ", t).replace("&nbsp;", " ")
+            t = re.sub(r"\s+", " ", t)
+            m = re.search(
+                r"1\s*[-－—]\s*(\d{1,2})\s*月[^。]{0,60}?全国一般公共预算支出\s*[\d,]+\s*亿元"
+                r"[^。]{0,10}?同比\s*(增长|下降|零增长)\s*([\d\.]+)?",
+                t,
+            )
+            if not m:
+                continue
+            month = int(m.group(1))
+            sign = -1.0 if m.group(2) == "下降" else 1.0
+            val = float(m.group(3)) if m.group(3) else 0.0
+            ym = re.match(r"(\d{4})年", title)
+            if ym:
+                year = int(ym.group(1))
+            else:
+                ym2 = re.search(r"/(\d{4})\d{2}/t\d+", url)
+                year = int(ym2.group(1)) if ym2 else datetime.now().year
+            return {"日期": f"{year}-{month:02d}-01", "财政支出增速": round(sign * val, 2)}
     except Exception as e:
         print(f"  [WARN] 财政部财政支出页读取失败: {e}")
     return None
