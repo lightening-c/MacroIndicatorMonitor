@@ -841,6 +841,35 @@ def create_fetch_function(indicator):
             return None
         return _fetch
 
+    # ── 财新服务业PMI：优先财新数据接口，不可达时沿用本地缓存 ──
+    if func_name == "index_pmi_ser_cx":
+
+        def _fetch():
+            try:
+                df = ak.index_pmi_ser_cx()
+                if df is not None and not df.empty and {"日期", "服务业PMI"}.issubset(df.columns):
+                    out = df[["日期", "服务业PMI"]].copy()
+                    out.columns = ["日期", ind_name]
+                    out["日期"] = pd.to_datetime(out["日期"], errors="coerce").dt.strftime("%Y-%m-%d")
+                    out[ind_name] = pd.to_numeric(out[ind_name], errors="coerce")
+                    out = out.dropna().sort_values("日期")
+                    if len(out):
+                        print(f"  [INFO] 获取 {ind_name} 共 {len(out)} 条数据")
+                        return out
+            except Exception as e:
+                print(f"  [WARN] {ind_name} 财新数据接口不可达: {type(e).__name__}: {str(e)[:120]}")
+            cached_path = os.path.join(DATA_DIR, f"{ind_id}.csv")
+            if os.path.isfile(cached_path):
+                try:
+                    cached = pd.read_csv(cached_path, encoding="utf-8-sig")
+                    if not cached.empty:
+                        print(f"  [WARN] {ind_name} 沿用本地缓存历史 {len(cached)} 条（财新接口暂不可达）")
+                        return cached
+                except Exception as e2:
+                    print(f"  [ERR] {ind_name} 本地缓存读取失败: {e2}")
+            return None
+        return _fetch
+
     # ── 模式 7：有列名映射的通用函数 ──────────────────────────
     if date_col_spec and val_col_spec:
 
